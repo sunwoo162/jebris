@@ -1,6 +1,7 @@
 package jebris.service;
 
 import java.lang.reflect.Method;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -41,6 +42,9 @@ public final class OpportunityBriefTest {
         check(reminder(old, today, 3, false).isEmpty());
         multipleDeadlinesAndInterest(today);
         datetimePrecisionAndDeterminism(today);
+        datetimeExpiresOnlyAfterCutoff();
+        dateRemainsValidUntilSeoulMidnight();
+        recommendationUsesActiveStudentApplications();
         System.out.println("OpportunityBriefTest passed");
     }
 
@@ -122,12 +126,70 @@ public final class OpportunityBriefTest {
         check(timed.stream().anyMatch(n -> n.key().equals("timed:DEADLINE_APPROACHING:submit:1:" + today.plusDays(2) + "T18:00:3")));
         check(timed.stream().anyMatch(n -> n.key().equals("timed:DEADLINE_APPROACHING:SCHOOL_NOMINATION:1:" + today.plusDays(1) + ":3")));
 
-        // change() must not read the system clock: every overload takes an explicit `today`.
+        // Notice decisions require an explicit evaluation date or instant.
         for (Method method : OpportunityBrief.class.getMethods()) {
-            if (method.getName().equals("change")) {
-                check(List.of(method.getParameterTypes()).contains(LocalDate.class));
+            if (List.of("change", "reminder", "reminders").contains(method.getName())) {
+                List<Class<?>> parameters = List.of(method.getParameterTypes());
+                check(parameters.contains(LocalDate.class) || parameters.contains(Instant.class));
             }
         }
+    }
+
+    private static void datetimeExpiresOnlyAfterCutoff() {
+        LocalDate dec2 = LocalDate.of(2026, 12, 2);
+        Deadline application = new Deadline("submit", DeadlineKind.STUDENT_APPLICATION, dec2, LocalTime.of(0, 30), 1);
+        Opportunity open = Opportunity.withDeadlines("early", 1, State.OPEN, List.of(application));
+        Instant cutoff = Instant.parse("2026-12-01T15:30:00Z"); // December 2, 00:30 in Seoul.
+        Instant before = cutoff.minusNanos(1);
+        Instant after = cutoff.plusNanos(1);
+
+        check(change(null, open, before, Interest.MATCH_ONLY, true).orElseThrow().kind() == Kind.NEW_MATCH);
+        check(change(null, open, cutoff, Interest.MATCH_ONLY, true).isPresent());
+        check(change(null, open, after, Interest.MATCH_ONLY, true).isEmpty());
+
+        Notice upcoming = reminders(open, before, 0, Interest.TRACKED).get(0);
+        check(upcoming.key().equals("early:DEADLINE_APPROACHING:submit:1:2026-12-02T00:30:0"));
+        check(reminder(open, cutoff, 0, true).orElseThrow().equals(upcoming));
+        check(reminder(open, after, 0, true).isEmpty());
+        check(reminders(open, after, 0, Interest.TRACKED).isEmpty());
+
+        Opportunity review = new Opportunity("early", 2, State.NEEDS_REVIEW, null);
+        Opportunity confirmed = Opportunity.withDeadlines("early", 3, State.OPEN, List.of(application));
+        check(change(review, open, confirmed, after, Interest.TRACKED, true).orElseThrow().kind() == Kind.RECONFIRMED);
+        check(change(review, open, confirmed, after, Interest.MATCH_ONLY, true).isEmpty());
+        check(change(null, open, dec2, Interest.MATCH_ONLY, true).isPresent());
+        check(reminder(open, dec2, 0, true).orElseThrow().equals(upcoming));
+    }
+
+    private static void dateRemainsValidUntilSeoulMidnight() {
+        Opportunity open = new Opportunity("date-only", 1, State.OPEN, LocalDate.of(2026, 12, 2));
+        Instant startOfDay = Instant.parse("2026-12-01T15:00:00Z");
+        Instant nextDay = Instant.parse("2026-12-02T15:00:00Z");
+
+        check(reminders(open, startOfDay.minusNanos(1), 0, Interest.TRACKED).isEmpty());
+        check(reminders(open, startOfDay.minusNanos(1), 1, Interest.TRACKED).size() == 1);
+        check(reminders(open, startOfDay, 0, Interest.TRACKED).size() == 1);
+        check(change(null, open, nextDay.minusNanos(1), Interest.MATCH_ONLY, true).isPresent());
+        check(reminders(open, nextDay.minusNanos(1), 0, Interest.TRACKED).size() == 1);
+        check(change(null, open, nextDay, Interest.MATCH_ONLY, true).isEmpty());
+        check(reminders(open, nextDay, 0, Interest.TRACKED).isEmpty());
+    }
+
+    private static void recommendationUsesActiveStudentApplications() {
+        LocalDate dec2 = LocalDate.of(2026, 12, 2);
+        Deadline early = new Deadline("early", DeadlineKind.STUDENT_APPLICATION, dec2, LocalTime.of(10, 0), 1);
+        Deadline late = new Deadline("late", DeadlineKind.STUDENT_APPLICATION, dec2, LocalTime.of(18, 0), 1);
+        Deadline finals = new Deadline("finals", DeadlineKind.FINAL_ROUND, dec2.plusDays(1), 1);
+        Opportunity open = Opportunity.withDeadlines("rounds", 1, State.OPEN, List.of(early, late, finals));
+        Opportunity finalsOnly = Opportunity.withDeadlines("finals-only", 1, State.OPEN, List.of(finals));
+        Instant noon = Instant.parse("2026-12-02T03:00:00Z");
+        Instant evening = Instant.parse("2026-12-02T10:00:00Z");
+
+        check(change(null, open, noon, Interest.MATCH_ONLY, true).orElseThrow().kind() == Kind.NEW_MATCH);
+        check(change(null, open, evening, Interest.MATCH_ONLY, true).isEmpty());
+        check(change(null, finalsOnly, evening, Interest.MATCH_ONLY, true).isPresent());
+        check(reminders(open, noon, 1, Interest.TRACKED).stream().map(n -> n.deadlines().get(0)).toList()
+                .equals(List.of(late, finals)));
     }
 
     private static void check(boolean condition) {
