@@ -15,15 +15,17 @@ import jebris.dao.ScheduleDAO;
 import jebris.dto.ChatLog;
 import jebris.dto.Member;
 import jebris.dto.Schedule;
+import jebris.extension.ExtensionRouter;
 import jebris.util.Json;
 
 /**
  * 제브리스의 두뇌.
- * 1) 현재 시각, (일정 관련 발화면) 사용자 일정, 최근 대화를 넣어 flash-next에 묻는다.
+ * 1) 명시된 확장 의도나 키워드가 맞으면 확장 답변을 반환한다.
+ * 2) 현재 시각, (일정 관련 발화면) 사용자 일정, 최근 대화를 넣어 flash-next에 묻는다.
  *    실명·일정 메모는 보내지 않는다. 프롬프트 구성은 PromptBuilder가 맡는다.
- * 2) LLM은 {"intent","answer","schedule"} JSON으로 답한다.
- * 3) 일정 등록 요청이면 검증 후 SCHEDULE에 저장한다.
- * 4) 대화를 CHAT_LOG에 저장하고, 원하면 supertonic으로 음성을 만든다.
+ * 3) LLM은 {"intent","answer","schedule"} JSON으로 답한다.
+ * 4) 일정 등록 요청이면 검증 후 SCHEDULE에 저장한다.
+ * 5) 대화를 CHAT_LOG에 저장하고, 원하면 supertonic으로 음성을 만든다.
  */
 public class AssistantService {
 
@@ -32,11 +34,30 @@ public class AssistantService {
     private static final DateTimeFormatter LLM_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final int HISTORY_COUNT = 6;
 
-    private final JebService jeb = new JebService();
-    private final ScheduleDAO scheduleDAO = new ScheduleDAO();
-    private final ChatLogDAO chatLogDAO = new ChatLogDAO();
+    private final ExtensionRouter extensions;
+    private final JebService jeb;
+    private final ScheduleDAO scheduleDAO;
+    private final ChatLogDAO chatLogDAO;
+
+    public AssistantService() {
+        this(ExtensionRouter.configured(), new JebService(), new ScheduleDAO(), new ChatLogDAO());
+    }
+
+    AssistantService(ExtensionRouter extensions, JebService jeb, ScheduleDAO scheduleDAO, ChatLogDAO chatLogDAO) {
+        this.extensions = extensions;
+        this.jeb = jeb;
+        this.scheduleDAO = scheduleDAO;
+        this.chatLogDAO = chatLogDAO;
+    }
 
     public AssistantReply handle(Member member, String text, boolean wantVoice) {
+        var extensionAnswer = extensions.answer(text, member.getMemberId());
+        if (extensionAnswer.isPresent()) {
+            // 확장 답변을 외부 음성 합성이나 이후 LLM 대화 기록으로 보내지 않는다.
+            AssistantReply reply = new AssistantReply();
+            reply.setAnswer(extensionAnswer.get());
+            return reply;
+        }
         LocalDateTime now = LocalDateTime.now(ZONE);
         List<Schedule> schedules;
         List<ChatLog> history;

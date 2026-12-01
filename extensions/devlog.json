@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "devlog",
+  "version": "1.0.0",
+  "displayName": "개발 기록",
+  "keywords": ["PR", "커밋"],
+  "intents": ["devlog.pr_summary"],
+  "permissions": ["activity:read"],
+  "endpoint": "${CAREERON_API}/ext/devlog",
+  "auth": "extension-token",
+  "outputs": ["voice", "card"],
+  "ai": {
+    "use": "summary_only",
+    "cacheKey": ["pr.headSha", "intent"]
+  },
+  "timeoutMs": 3000
+}
