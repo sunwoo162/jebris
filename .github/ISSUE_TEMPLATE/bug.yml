@@ -1,0 +1,26 @@
+name: 버그
+description: 실제로 관찰한 잘못된 동작
+title: "[bug] "
+labels: ["bug:버그"]
+body:
+  - type: textarea
+    id: observed
+    attributes: { label: 관찰한 동작, description: "실제 출력·로그·화면 (비밀값·개인정보 제거)" }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: 기대한 동작 }
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes: { label: 재현 절차, description: "명령, 입력, 환경(OS, Node/Java 버전, 커밋 SHA)" }
+    validations: { required: true }
+  - type: textarea
+    id: evidence
+    attributes: { label: 근거, description: "파일:줄, 테스트 이름, 로그 위치" }
+  - type: dropdown
+    id: impact
+    attributes:
+      label: 영향
+      options: ["공고 누락·오판", "알림 중복·누락", "개인정보·보안", "데이터 손상", "사용성", "기타"]
+    validations: { required: true }

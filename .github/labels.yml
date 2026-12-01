@@ -1,0 +1,39 @@
+# 세 저장소(career-on, iseol-bot, jebris) 공통 라벨. GitHub 반영은 승인 후 `gh label create`로 한다.
+# 종류 라벨은 제브리스에서 이미 쓰던 이름을 그대로 쓴다 (jebris/.claude/skills/write-pr/references/labels.md).
+# PR에는 종류 1개 + 영역 1개 이상, 필요하면 risk·priority를 붙인다.
+
+# 종류
+- { name: "enhancement:개선작업", color: "a2eeef", description: "새 기능, 개선, 리팩터링" }
+- { name: "bug:버그", color: "d73a4a", description: "버그 수정" }
+- { name: "documentation:문서화", color: "0075ca", description: "문서만 변경" }
+- { name: "test:테스트", color: "c5def5", description: "테스트·하네스만 변경" }
+- { name: "chore:관리", color: "ededed", description: "빌드·CI·설정·의존성" }
+- { name: "release:릴리즈", color: "5319e7", description: "릴리스 준비" }
+
+# 영역
+- { name: "area:jebris", color: "1d76db", description: "제브리스 본체" }
+- { name: "area:backend", color: "1d76db", description: "통합 백엔드(구인윤)" }
+- { name: "area:discord", color: "1d76db", description: "apps/discord (이설)" }
+- { name: "area:intake", color: "1d76db", description: "공고 수집·검증" }
+- { name: "area:contracts", color: "1d76db", description: "서비스 간 계약" }
+- { name: "area:plugin", color: "1d76db", description: "MCP·GitHub Action·Figma·VS Code·브라우저·CLI" }
+- { name: "area:academy", color: "1d76db", description: "가상회사 조직·아카데미" }
+- { name: "area:docs", color: "1d76db", description: "핸드북·명세" }
+
+# 위험 (붙으면 PR 템플릿 보안 체크 필수 + 창업자 확인)
+- { name: "risk:security", color: "b60205", description: "인증·권한·비밀값·입력 검증" }
+- { name: "risk:external-effect", color: "b60205", description: "웹훅·제출·메일·결제 등 외부로 나가는 효과" }
+- { name: "risk:ai-call", color: "fbca04", description: "AI 호출 추가·변경" }
+- { name: "risk:data-migration", color: "fbca04", description: "DB 스키마·데이터 이동" }
+- { name: "risk:privacy", color: "b60205", description: "개인정보 처리" }
+
+# 우선순위 (feature-list priority와 같음)
+- { name: "priority:P0", color: "e11d21", description: "지금" }
+- { name: "priority:P1", color: "eb6420", description: "다음" }
+- { name: "priority:P2", color: "fbca04", description: "이후" }
+- { name: "priority:P3", color: "c2e0c6", description: "여유" }
+
+# 상태
+- { name: "waiting for review:검토 대기", color: "0e8a16", description: "작성자가 리뷰 준비 완료 후 수동으로 붙임" }
+- { name: "blocked:차단됨", color: "000000", description: "다른 작업·승인 대기" }
+- { name: "needs-approval:승인필요", color: "d93f0b", description: "push·배포·외부 효과 등 창업자 승인 필요" }

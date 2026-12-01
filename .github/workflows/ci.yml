@@ -1,0 +1,21 @@
+# 로컬 검증 명령과 동일: tools/run-tests.sh (Oracle·Tomcat 불필요).
+# 전체 소스 컴파일 검사(JEBRIS_SERVLET_API)는 P0-05에서 servlet-api 버전 고정 후 추가.
+# push 전이라 GitHub 실행 이력 없음.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: bash tools/run-tests.sh

@@ -1,0 +1,25 @@
+name: 작업
+description: feature-list.json 항목을 이슈로 추적할 때
+title: "[TASK-ID] 제목"
+body:
+  - type: input
+    id: task
+    attributes: { label: Task ID, description: "feature-list.json의 id (예: P1-A)" }
+    validations: { required: true }
+  - type: input
+    id: req
+    attributes: { label: 관련 요구사항, description: "REQ-OPP-004 등" }
+  - type: textarea
+    id: goal
+    attributes: { label: 목적 }
+    validations: { required: true }
+  - type: textarea
+    id: acceptance
+    attributes: { label: 수락 기준, description: "테스트 가능한 문장으로. feature-list의 acceptance와 같아야 한다" }
+    validations: { required: true }
+  - type: textarea
+    id: owns
+    attributes: { label: 소유 범위 (파일·폴더), description: "병렬 작업 충돌 방지용" }
+  - type: textarea
+    id: deps
+    attributes: { label: 선행 작업 }

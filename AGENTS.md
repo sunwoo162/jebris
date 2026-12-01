@@ -1,0 +1,28 @@
+# AGENTS.md — 제브리스 (J.E.B.R.I.S)
+
+메인 제품. 말로 묻고 음성으로 답하는 학생용 AI 비서 웹 서비스.
+여러 저장소에 걸친 기준(작업 목록, 아키텍처, 커밋·PR 규칙)은 `guinyoon/career-on` 저장소의 `docs/program/`에 있다. 로컬에서는 `../career-on-codex/docs/program/`이다. **세션을 시작하면 그 폴더의 README.md 루틴을 먼저 따른다.**
+
+## 구조
+- `src/main/java/jebris/` — `controller`(Servlet) / `service`(AssistantService, JebService, OpportunityBrief) / `dao`(JDBC) / `dto` / `filter` / `util`
+- `src/main/webapp/` — JSP 뷰(`WEB-INF/views`), `js/`(jarvis·holo·gestures·vision·clap)
+- `src/test/java/` — 테스트. 각 `*Test` 클래스는 `main`에서 실패 시 예외를 던진다
+- `sql/` — Oracle 스키마 (MEMBER, SCHEDULE, CHAT_LOG)
+- 확장 구조(계획): `docs/program/ARCHITECTURE.md §6`, ADR-013
+
+## 명령
+- 테스트: `bash tools/run-tests.sh` 또는 `powershell tools/run-tests.ps1` (Oracle·Tomcat 불필요. 종료 코드 0이 통과)
+- 전체 컴파일 검사: 환경 변수 `JEBRIS_SERVLET_API=<servlet-api.jar>`를 설정한 뒤 위 명령
+- 로컬 실행: `start_jebris.bat` (Tomcat 10.1, Oracle XE 필요)
+
+## 반드시
+- 사용자 개인 데이터(프로필, 일정, 대화)는 이 서비스 밖으로 보내지 않는다. 확장에는 최소 필드만 보낸다.
+- 규칙으로 판단할 수 있는 요청에 flash-next를 호출하지 않는다 (ADR-014).
+- JDBC는 `PreparedStatement`만 쓴다. 사용자 문구는 한국어 해요체로 쓴다.
+- 동작을 바꾸면 테스트를 추가하고 `tools/run-tests`를 통과시킨다.
+
+## 금지 (창업자 승인 없이)
+- `deploy_server.bat` 실행 (학교 서버 운영 배포. 이 스크립트는 커밋하지 않은 변경까지 올린다)
+- `publish_github.bat`, `git push`, PR 생성
+- `config.properties`, `local.bat`, API 키를 커밋하거나 출력하는 것 (`.claude/hooks/secret-guard.sh`가 막는다)
+- `sql/02_schema.sql` 재실행 (기존 테이블을 DROP한다)
