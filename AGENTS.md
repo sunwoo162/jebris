@@ -22,7 +22,7 @@
 - 동작을 바꾸면 테스트를 추가하고 `tools/run-tests`를 통과시킨다.
 
 ## 금지 (창업자 승인 없이)
-- `deploy_server.bat` 실행 (학교 서버 운영 배포. 이 스크립트는 커밋하지 않은 변경까지 올린다)
+- `deploy_server.bat` 실행 (학교 서버 운영 배포. 승인된 원본 태그만 배포한다)
 - `publish_github.bat`, `git push`, PR 생성
 - `config.properties`, `local.bat`, API 키를 커밋하거나 출력하는 것 (`.claude/hooks/secret-guard.sh`가 막는다)
 - `sql/02_schema.sql` 재실행 (기존 테이블을 DROP한다)

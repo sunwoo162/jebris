@@ -46,8 +46,8 @@ Java · JSP/Servlet · JDBC · Oracle Database · HTML/CSS/JavaScript · 제브 
 
 학교 온프레미스 서버(`ssh.gsmsv.site`, 포트 24182)에 이미 설치되어 있어요: Java 17, Tomcat 10.1(`/opt/tomcat`, systemd `tomcat`), Docker의 Oracle XE 11(`oracle-xe`, 서버 내부 1521만 열림).
 
-**코드를 고친 뒤 다시 배포** — `deploy_server.bat` 더블클릭
-→ 지금 폴더의 소스(커밋 안 한 수정 포함)를 서버로 올려 컴파일 → Tomcat 배포 → 응답 확인까지 해요. 서버 쪽 작업은 `tools/server_deploy.sh`.
+**승인된 태그 배포** — 원본에 반영된 태그의 커밋을 깨끗한 작업 트리에 체크아웃한 뒤 `deploy_server.bat v1.2.3`을 실행해요.
+태그에서 추출한 파일을 서버로 올려 컴파일하고 Tomcat에 배포해요. 필요한 준비와 복원 절차는 [태그 배포 문서](tools/deployment.md)를 확인하세요.
 
 - SSH **키**가 등록된 PC에서만 동작해요 (`~/.ssh/id_ed25519`, 비밀번호 입력 없음)
 - `config.properties`는 올라가지 않아요. 서버의 API Key·DB 비밀번호는 `/etc/jebris/*.env`(root만 읽기 가능)에 환경변수로 들어 있어요
