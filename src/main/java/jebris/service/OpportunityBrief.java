@@ -1,5 +1,6 @@
 package jebris.service;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -13,8 +14,10 @@ import java.util.Optional;
 /**
  * Deterministic alert decisions over verified opportunity snapshots.
  *
- * <p>Pure: no clock, DB or network. Callers pass {@code today} (Asia/Seoul calendar date).
- * Datetime-precision deadlines are compared by their KST date for "past" and reminder windows.
+ * <p>Decisions use the supplied instant and the Asia/Seoul calendar. A DATETIME deadline
+ * is valid through its exact instant; a DATE deadline is valid through its entire Seoul day.
+ * Reminder lead days count Seoul calendar days. The LocalDate overloads evaluate at the
+ * start of the supplied Seoul day for callers with date-only input.
  *
  * <p>NEEDS_REVIEW -> OPEN: if the deadlines equal the last OPEN revision (or that revision is
  * unknown) the outcome is {@link Kind#RECONFIRMED}, never DEADLINE_CHANGED; a real difference
@@ -133,14 +136,24 @@ public final class OpportunityBrief {
 
     public static Optional<Notice> change(Opportunity prior, Opportunity current, LocalDate today,
                                           Interest interest, boolean matches) {
-        Opportunity lastOpen = prior != null && prior.state() == State.OPEN ? prior : null;
-        return change(prior, lastOpen, current, today, interest, matches);
+        return change(prior, current, today.atStartOfDay(KST).toInstant(), interest, matches);
     }
 
     public static Optional<Notice> change(Opportunity prior, Opportunity lastOpen, Opportunity current,
                                           LocalDate today, Interest interest, boolean matches) {
+        return change(prior, lastOpen, current, today.atStartOfDay(KST).toInstant(), interest, matches);
+    }
+
+    public static Optional<Notice> change(Opportunity prior, Opportunity current, Instant now,
+                                          Interest interest, boolean matches) {
+        Opportunity lastOpen = prior != null && prior.state() == State.OPEN ? prior : null;
+        return change(prior, lastOpen, current, now, interest, matches);
+    }
+
+    public static Optional<Notice> change(Opportunity prior, Opportunity lastOpen, Opportunity current,
+                                          Instant now, Interest interest, boolean matches) {
         Objects.requireNonNull(current);
-        Objects.requireNonNull(today);
+        LocalDate today = now.atZone(KST).toLocalDate();
         Objects.requireNonNull(interest);
         if (prior != null && !prior.id().equals(current.id())) {
             throw new IllegalArgumentException("Opportunity IDs must match");
@@ -152,11 +165,9 @@ public final class OpportunityBrief {
         if (prior != null && prior.revision() >= current.revision()) return Optional.empty();
         if (interest == Interest.DISMISSED) return Optional.empty();
 
-        boolean activeDeadline = current.deadline() != null ? !current.deadline().isBefore(today)
-                : current.deadlines().stream().anyMatch(entry -> !entry.date().isBefore(today));
         if (matches && interest.allowsRecommendation() && current.state() == State.OPEN
                 && (prior == null || (!interest.receivesUpdates() && prior.state() == State.NEEDS_REVIEW))
-                && activeDeadline) {
+                && hasActiveRecommendationDeadline(current, today, now)) {
             return Optional.of(notice(current, Kind.NEW_MATCH, "first", current.deadlines(), List.of()));
         }
         if (!interest.receivesUpdates() || prior == null) return Optional.empty();
@@ -177,26 +188,46 @@ public final class OpportunityBrief {
     }
 
     public static Optional<Notice> reminder(Opportunity opportunity, LocalDate today, int leadDays, boolean tracked) {
-        return reminders(opportunity, today, leadDays, tracked ? Interest.TRACKED : Interest.MATCH_ONLY)
+        return reminder(opportunity, today.atStartOfDay(KST).toInstant(), leadDays, tracked);
+    }
+
+    public static Optional<Notice> reminder(Opportunity opportunity, Instant now, int leadDays, boolean tracked) {
+        return reminders(opportunity, now, leadDays, tracked ? Interest.TRACKED : Interest.MATCH_ONLY)
                 .stream().findFirst();
     }
 
     public static List<Notice> reminders(Opportunity opportunity, LocalDate today, int leadDays, Interest interest) {
+        return reminders(opportunity, today.atStartOfDay(KST).toInstant(), leadDays, interest);
+    }
+
+    public static List<Notice> reminders(Opportunity opportunity, Instant now, int leadDays, Interest interest) {
         Objects.requireNonNull(opportunity);
-        Objects.requireNonNull(today);
+        LocalDate today = now.atZone(KST).toLocalDate();
         Objects.requireNonNull(interest);
         if (leadDays < 0 || leadDays > 365) throw new IllegalArgumentException("Invalid reminder window");
         if (!interest.receivesUpdates() || opportunity.state() != State.OPEN) return List.of();
 
         LocalDate limit = today.plusDays(leadDays);
         return opportunity.deadlines().stream()
-                .filter(entry -> !entry.date().isBefore(today) && !entry.date().isAfter(limit))
+                .filter(entry -> !entry.date().isAfter(limit) && isActive(entry, today, now))
                 .map(entry -> {
                     String occurrence = entry.changedAtRevision() == 0 ? entry.date() + ":" + leadDays
                             : entry.id() + ":" + entry.changedAtRevision() + ":" + entry.value() + ":" + leadDays;
                     return notice(opportunity, Kind.DEADLINE_APPROACHING, occurrence, List.of(entry), List.of());
                 })
                 .toList();
+    }
+
+    private static boolean hasActiveRecommendationDeadline(Opportunity opportunity, LocalDate today, Instant now) {
+        boolean hasStudentApplication = opportunity.deadline() != null;
+        return opportunity.deadlines().stream()
+                .filter(entry -> !hasStudentApplication || entry.kind() == DeadlineKind.STUDENT_APPLICATION)
+                .anyMatch(entry -> isActive(entry, today, now));
+    }
+
+    private static boolean isActive(Deadline deadline, LocalDate today, Instant now) {
+        ZonedDateTime cutoff = deadline.dateTime();
+        return cutoff == null ? !deadline.date().isBefore(today) : !now.isAfter(cutoff.toInstant());
     }
 
     private static boolean sameDates(List<Deadline> previous, List<Deadline> current) {
