@@ -32,4 +32,7 @@ for f in "${TESTS[@]}"; do
   if java -cp "$OUT" "$cls"; then pass=$((pass+1)); else echo "[run-tests] FAIL $cls"; fail=$((fail+1)); fi
 done
 echo "[run-tests] test classes passed=$pass failed=$fail"
+
+# 배포 전 검사(tools/deploy-guard.sh) 테스트: 임시 Git 저장소만 쓰고 네트워크를 쓰지 않는다
+if bash tools/test-deploy-guard.sh; then pass=$((pass+1)); else echo "[run-tests] FAIL deploy-guard"; fail=$((fail+1)); fi
 [[ $fail -eq 0 && $pass -gt 0 ]]
