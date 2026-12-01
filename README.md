@@ -46,8 +46,14 @@ Java · JSP/Servlet · JDBC · Oracle Database · HTML/CSS/JavaScript · 제브 
 
 학교 온프레미스 서버(`ssh.gsmsv.site`, 포트 24182)에 이미 설치되어 있어요: Java 17, Tomcat 10.1(`/opt/tomcat`, systemd `tomcat`), Docker의 Oracle XE 11(`oracle-xe`, 서버 내부 1521만 열림).
 
-**승인된 태그 배포** — 원본에 반영된 태그의 커밋을 깨끗한 작업 트리에 체크아웃한 뒤 `deploy_server.bat v1.2.3`을 실행해요.
-태그에서 추출한 파일을 서버로 올려 컴파일하고 Tomcat에 배포해요. 필요한 준비와 복원 절차는 [태그 배포 문서](tools/deployment.md)를 확인하세요.
+**코드를 고친 뒤 다시 배포** — 변경이 원본(`upstream/main`)에 병합된 뒤 `git fetch upstream` → 배포할 커밋을 체크아웃 → `deploy_server.bat` 실행
+→ 업로드 전에 `tools/deploy-guard.sh`가 검사하고, 통과하면 서버로 올려 컴파일 → Tomcat 배포 → 응답 확인까지 해요. 서버 쪽 작업은 `tools/server_deploy.sh`.
+
+- **배포 전 검사(네트워크 사용 안 함)** — 작업 트리가 깨끗해야 하고(추적 안 된 파일 포함, `src`·`sql`의 무시된 파일도 `ojdbc6.jar`·`config.properties` 외에는 거부), HEAD가 로컬의 `refs/remotes/upstream/main`에 포함돼야 해요. 하나라도 어기면 아무것도 올리지 않고 멈춰요.
+- **긴급 우회** — `deploy_server.bat --allow-unmerged "사유"`. HEAD가 원격 브랜치에 push돼 있을 때만 허용되고, 경고와 사유가 `.git/jebris-deploy-guard.log`와 서버 버전 기록에 남아요.
+- **버전 기록** — 배포한 커밋 SHA·태그가 서버의 `/opt/tomcat/webapps/JEBRIS/WEB-INF/DEPLOYED_COMMIT`에 남아요.
+- **되돌리기(롤백)** — 이전 태그나 커밋을 체크아웃한 뒤 다시 배포해요. 예: `git fetch upstream` → `git switch --detach v1.2.2` → `deploy_server.bat` → `git switch -`. 이전 커밋은 `upstream/main`의 조상이라 검사를 통과해요. 이 검사가 들어오기 전 커밋으로 되돌리면 그 시점의 `deploy_server.bat`이 실행되므로 검사와 버전 기록 없이 올라가요.
+- 검사 테스트: `bash tools/test-deploy-guard.sh` (임시 저장소만 사용, `bash tools/run-tests.sh`에도 포함)
 
 - SSH **키**가 등록된 PC에서만 동작해요 (`~/.ssh/id_ed25519`, 비밀번호 입력 없음)
 - `config.properties`는 올라가지 않아요. 서버의 API Key·DB 비밀번호는 `/etc/jebris/*.env`(root만 읽기 가능)에 환경변수로 들어 있어요
