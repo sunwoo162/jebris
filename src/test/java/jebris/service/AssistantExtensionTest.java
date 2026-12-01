@@ -1,0 +1,165 @@
+package jebris.service;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+
+import jebris.dao.ChatLogDAO;
+import jebris.dao.ScheduleDAO;
+import jebris.dto.ChatLog;
+import jebris.dto.Member;
+import jebris.dto.Schedule;
+import jebris.extension.ExtensionManifest;
+import jebris.extension.ExtensionRouter;
+import jebris.util.Json;
+
+public class AssistantExtensionTest {
+    private static final String INTENT = "devlog.pr_summary";
+    private static final String USER_REF = "usr_synthetic-test";
+    private static final String SPEECH = "검토 대기 중인 PR이 있어요.";
+    private static final String UNAVAILABLE = "개발 기록 기능을 지금 불러오지 못했어요.";
+
+    public static void main(String[] args) throws Exception {
+        String manifestJson = Files.readString(Path.of("extensions/devlog.json"));
+        ExtensionManifest manifest = ExtensionManifest.parse("devlog.json", manifestJson);
+        String valid = Json.stringify(Map.of("schemaVersion", 1, "intent", INTENT, "speech", SPEECH));
+        List<String> requests = new ArrayList<>();
+        Fixture fixture = new Fixture(router(manifest, (target, body) -> {
+            check(target.equals(manifest), "selects devlog");
+            requests.add(body);
+            return CompletableFuture.completedFuture(valid);
+        }));
+        for (String query : List.of("최근 PR 요약", "pr 보여줘", "오늘 PR 알려줘", "PR?", "PR을 읽어줘",
+                "PR의 활동", "새 PR들", "PR을 보여줄래", "(PR) 재확인", "최근 PR#12 확인", "PR 목록",
+                "커밋", "오늘 커밋만", "커밋이 뭐야", "커밋 기록", "직전 커밋점검", "커밋을 봐줘",
+                "커밋 요약해줘", "커밋 목록 synthetic@example.invalid", INTENT)) {
+            AssistantReply reply = fixture.assistant.handle(fixture.member, query, true);
+            check(reply.isOk() && SPEECH.equals(reply.getAnswer()), "successful extension route: " + query);
+        }
+        check(requests.size() == 20, "one extension call per request");
+        Map<String, Object> payload = Json.asMap(Json.parse(requests.get(19)));
+        check(payload.equals(Map.of("schemaVersion", 1L, "intent", INTENT, "userRef", USER_REF, "slots", Map.of(),
+                "locale", "ko-KR", "outputs", List.of("voice", "card"))), "request has only protocol fields");
+        check(requests.stream().allMatch(requests.get(19)::equals), "no raw text or member data");
+        fixture.expectNoCoreCalls();
+        fixture.checkCoreSchedule();
+        Fixture falsePositive = new Fixture(router(manifest, (target, body) -> {
+            throw new AssertionError("ASCII keyword must not match inside another word");
+        }));
+        falsePositive.assistant.handle(falsePositive.member, "preview the schedule", false);
+        check(falsePositive.chatCount == 1, "non-matching word uses the core path");
+        Fixture unlinked = new Fixture(new ExtensionRouter(List.of(manifest), id -> null, (target, body) -> {
+            throw new AssertionError("unlinked accounts must not reach the transport");
+        }));
+        check(UNAVAILABLE.equals(unlinked.assistant.handle(unlinked.member, "최근 PR", false).getAnswer()),
+                "unlinked accounts receive a local extension failure");
+        unlinked.expectNoCoreCalls();
+
+        for (String bad : List.of("malformed", "{\"schemaVersion\":2,\"intent\":\"devlog.pr_summary\",\"speech\":\"x\"}",
+                "{\"schemaVersion\":1,\"intent\":\"query_schedule\",\"speech\":\"외부 오류\"}",
+                "{\"schemaVersion\":1,\"intent\":\"devlog.pr_summary\",\"speech\":\"  \"}")) {
+            assertUnavailable(manifest, CompletableFuture.completedFuture(bad));
+        }
+        assertUnavailable(manifest, CompletableFuture.failedFuture(new IllegalStateException("synthetic failure")));
+        Fixture unavailable = new Fixture(router(manifest, (target, body) -> {
+            throw new IllegalStateException("fixture transport failure");
+        }));
+        check(UNAVAILABLE.equals(unavailable.assistant.handle(unavailable.member, "최근 PR", true).getAnswer()),
+                "synchronous transport failures stay isolated");
+        unavailable.expectNoCoreCalls();
+        unavailable.checkCoreSchedule();
+
+        CompletableFuture<String> pending = new CompletableFuture<>();
+        long before = System.nanoTime();
+        assertUnavailable(manifest, pending);
+        long millis = (System.nanoTime() - before) / 1_000_000;
+        check(millis >= 2500 && millis < 3500, "3000 ms timeout, actual " + millis + " ms");
+        check(pending.isCancelled(), "cancel timed-out exchange");
+        System.out.println("AssistantExtensionTest passed (20 matched routes, 0 matched model calls)");
+    }
+
+    private static void assertUnavailable(ExtensionManifest manifest, CompletableFuture<String> transportResult) {
+        Fixture fixture = new Fixture(router(manifest, (target, body) -> transportResult));
+        AssistantReply reply = fixture.assistant.handle(fixture.member, "최근 PR", true);
+        check(reply.isOk() && UNAVAILABLE.equals(reply.getAnswer()), "unavailable only for this extension");
+        fixture.expectNoCoreCalls();
+        fixture.checkCoreSchedule();
+    }
+
+    private static ExtensionRouter router(ExtensionManifest manifest, ExtensionRouter.Transport transport) {
+        return new ExtensionRouter(List.of(manifest), id -> id == 314 ? USER_REF : null, transport);
+    }
+
+    private static void check(boolean condition, String description) {
+        if (!condition) {
+            throw new AssertionError(description);
+        }
+    }
+
+    private static final class Fixture {
+        private final Member member = new Member();
+        private final AssistantService assistant;
+        private int chatCount;
+        private int ttsCount;
+        private int scheduleReads;
+        private int historyReads;
+        private int historyWrites;
+
+        Fixture(ExtensionRouter router) {
+            member.setMemberId(314);
+            member.setMemberName("합성 회원");
+            member.setLoginId("synthetic@example.invalid");
+            JebService ai = new JebService() {
+                @Override
+                public String chat(List<Map<String, Object>> messages, int maxTokens) {
+                    chatCount++;
+                    return "{\"intent\":\"query_schedule\",\"answer\":\"개인 일정이에요.\"}";
+                }
+
+                @Override
+                public byte[] speak(String text, String voice) {
+                    ttsCount++;
+                    return new byte[] {1};
+                }
+            };
+            ScheduleDAO schedules = new ScheduleDAO() {
+                @Override
+                public List<Schedule> findBetween(long memberId, LocalDateTime from, LocalDateTime to) {
+                    scheduleReads++;
+                    return List.of();
+                }
+            };
+            ChatLogDAO history = new ChatLogDAO() {
+                @Override
+                public List<ChatLog> findRecent(long memberId, int count) {
+                    historyReads++;
+                    return List.of();
+                }
+
+                @Override
+                public long insert(ChatLog log) {
+                    historyWrites++;
+                    return 1;
+                }
+            };
+            assistant = new AssistantService(router, ai, schedules, history);
+        }
+
+        void expectNoCoreCalls() {
+            check(chatCount == 0 && ttsCount == 0, "matched commands never reach AI Hub");
+            check(scheduleReads == 0 && historyReads == 0 && historyWrites == 0,
+                    "extension path does not access personal data or seed model history with extension output");
+        }
+
+        void checkCoreSchedule() {
+            AssistantReply reply = assistant.handle(member, "오늘 일정 알려줘", false);
+            check(reply.isOk() && "query_schedule".equals(reply.getIntent()), "base schedule handling survives");
+            check(chatCount == 1 && scheduleReads == 1 && historyReads == 1 && historyWrites == 1,
+                    "unmatched request uses the original handling path once");
+        }
+    }
+}
