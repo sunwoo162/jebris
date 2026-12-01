@@ -1,7 +1,42 @@
 # Jebris test runner (Windows) — same behavior as tools/run-tests.sh.
-# No Oracle, no Tomcat needed. Set $env:JEBRIS_SERVLET_API to a servlet-api jar for a full compile check.
+# No Oracle or Tomcat needed. Use -FetchServletApi or set JEBRIS_SERVLET_API for a full compile.
+param([switch]$FetchServletApi)
+
 $ErrorActionPreference = 'Stop'
-Set-Location (Join-Path $PSScriptRoot '..')
+Set-Location -LiteralPath (Join-Path $PSScriptRoot '..')
+
+function Assert-ServletApi([string]$Path) {
+  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+    throw "[run-tests] Servlet API JAR not found: $Path"
+  }
+  $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
+  if ($actual -ne $servletSha256) {
+    throw "[run-tests] SHA-256 mismatch for $Path (expected $servletSha256, got $actual)"
+  }
+}
+
+$servletApi = $env:JEBRIS_SERVLET_API
+if ($servletApi -or $FetchServletApi) {
+  $servletSha256, $servletArtifact = (Get-Content -Raw tools/servlet-api.sha256).Trim() -split '\s+', 2
+  if (-not $servletApi) {
+    $cache = 'build/dependencies'
+    $servletApi = Join-Path $cache (Split-Path -Leaf $servletArtifact)
+    if (-not (Test-Path -LiteralPath $servletApi)) {
+      New-Item -ItemType Directory -Force $cache | Out-Null
+      $tempJar = Join-Path $cache ([IO.Path]::GetRandomFileName())
+      try {
+        $url = "https://repo.maven.apache.org/maven2/$servletArtifact"
+        Write-Host "[run-tests] downloading $url"
+        Invoke-WebRequest -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 60 -Uri $url -OutFile $tempJar
+        Assert-ServletApi $tempJar
+        Move-Item -LiteralPath $tempJar -Destination $servletApi -Force
+      } finally {
+        if (Test-Path -LiteralPath $tempJar) { Remove-Item -LiteralPath $tempJar -Force }
+      }
+    }
+  }
+  Assert-ServletApi $servletApi
+}
 
 $out = 'build/test-classes'
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
@@ -19,15 +54,15 @@ $argfile = 'build/test-sources.txt'
 & javac -encoding UTF-8 --release 17 -d $out "@$argfile"
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
-if ($env:JEBRIS_SERVLET_API) {
-  Write-Host "[run-tests] full compile check with $env:JEBRIS_SERVLET_API"
+if ($servletApi) {
   $all = Get-ChildItem -Recurse src/main/java -Filter *.java | ForEach-Object { $_.FullName }
+  Write-Host "[run-tests] compiling all $($all.Count) main sources with verified $(Split-Path -Leaf $servletArtifact)"
   $allfile = 'build/all-sources.txt'
   ($all | ForEach-Object { '"' + ($_ -replace '\\','/') + '"' }) | Set-Content -Encoding ascii $allfile
-  & javac -encoding UTF-8 --release 17 -cp $env:JEBRIS_SERVLET_API -d build/full-check "@$allfile"
+  & javac -encoding UTF-8 --release 17 -proc:none -cp $servletApi -d build/full-check "@$allfile"
   if ($LASTEXITCODE -ne 0) { exit 1 }
 } else {
-  Write-Host '[run-tests] skip full compile check (set JEBRIS_SERVLET_API to a servlet-api jar)'
+  Write-Host '[run-tests] skip full compile check (use -FetchServletApi or set JEBRIS_SERVLET_API)'
 }
 
 $pass = 0; $fail = 0
