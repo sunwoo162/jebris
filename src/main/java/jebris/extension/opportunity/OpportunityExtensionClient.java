@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 
 import jebris.extension.ExtensionManifest;
 import jebris.extension.ExtensionRouter;
+import jebris.extension.ExtensionTransport;
 import jebris.util.Json;
 
 /**
@@ -56,6 +57,22 @@ public final class OpportunityExtensionClient {
 
     public static OpportunityExtensionClient disabled() {
         return new OpportunityExtensionClient(null, id -> null, null);
+    }
+
+    /**
+     * Production wiring (P2-C2): the real HTTPS {@link ExtensionTransport} and the account-link file from the
+     * process environment. Still disabled by default: without JEBRIS_OPPORTUNITY_INBOX_ENABLED=true and a
+     * valid manifest no request is built, and without CAREERON_API or the extension token nothing is sent.
+     */
+    public static OpportunityExtensionClient fromEnvironment() {
+        return fromEnvironment(System::getenv);
+    }
+
+    static OpportunityExtensionClient fromEnvironment(Function<String, String> env) {
+        if (!"true".equalsIgnoreCase(env.apply("JEBRIS_OPPORTUNITY_INBOX_ENABLED"))) {
+            return disabled();
+        }
+        return configured(env, ExtensionTransport.linkedUserRefs(env), ExtensionTransport.production(env));
     }
 
     /**
