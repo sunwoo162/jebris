@@ -43,6 +43,7 @@
                 <div class="alert alert-error"><%= H.e(error) %></div>
             <% } %>
             <form method="post" action="<%= ctx %>/schedule" class="form">
+                <input type="hidden" name="_csrf" value="<%= H.e(csrfToken) %>">
                 <input type="hidden" name="action" value="<%= editing ? "update" : "add" %>">
                 <input type="hidden" name="backQ" value="<%= H.e(q) %>">
                 <input type="hidden" name="backStatus" value="<%= H.e(status) %>">
@@ -122,6 +123,7 @@
                             <div class="s-actions">
                                 <% if ("PLANNED".equals(s.getStatus())) { %>
                                     <form method="post" action="<%= ctx %>/schedule">
+                                        <input type="hidden" name="_csrf" value="<%= H.e(csrfToken) %>">
                                         <input type="hidden" name="action" value="status">
                                         <input type="hidden" name="id" value="<%= s.getScheduleId() %>">
                                         <input type="hidden" name="status" value="DONE">
@@ -132,6 +134,7 @@
                                 <% } %>
                                 <a class="btn btn-ghost btn-sm" href="<%= ctx %>/schedule?edit=<%= s.getScheduleId() %>#scheduleForm">수정</a>
                                 <form method="post" action="<%= ctx %>/schedule" data-confirm="‘<%= H.e(s.getTitle()) %>’ 일정을 삭제할까요?">
+                                    <input type="hidden" name="_csrf" value="<%= H.e(csrfToken) %>">
                                     <input type="hidden" name="action" value="delete">
                                     <input type="hidden" name="id" value="<%= s.getScheduleId() %>">
                                     <input type="hidden" name="backQ" value="<%= H.e(q) %>">
