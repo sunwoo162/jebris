@@ -18,6 +18,7 @@
 <script src="<%= ctx %>/js/commands-core.js" defer></script>
 <script src="<%= ctx %>/js/commands.js" defer></script>
 <script src="<%= ctx %>/js/jarvis.js" defer></script>
+<script src="<%= ctx %>/js/briefing.js" defer></script>
 <script type="module" src="<%= ctx %>/js/vision.js"></script>
 </head>
 <body class="app-page" data-ctx="<%= H.e(ctx) %>">
@@ -26,6 +27,16 @@
 <main class="main-grid">
     <!-- 왼쪽: 다가오는 일정 -->
     <aside class="panel schedule-panel">
+        <%-- 오늘 브리핑 (F-17): 규칙 문장만, 읽어 주기는 음성을 켠 회원이 버튼을 누를 때만 --%>
+        <div class="briefing-card" id="briefingCard" data-api="<%= H.e(ctx) %>/api/briefing" data-load="1" style="margin-bottom:16px;">
+            <div class="panel-head">
+                <h2>오늘 브리핑</h2>
+                <a href="<%= ctx %>/briefing" class="link-sm">자세히</a>
+            </div>
+            <p id="briefingSummary" aria-live="polite" style="margin:0 0 8px;line-height:1.6;">브리핑을 불러오는 중...</p>
+            <button type="button" class="btn btn-ghost btn-sm" id="briefingPlay" hidden>▶ 브리핑 읽어 주기</button>
+            <p id="briefingNote" style="margin:6px 0 0;color:var(--muted);font-size:13px;"></p>
+        </div>
         <div class="panel-head">
             <h2>다가오는 일정</h2>
             <a href="<%= ctx %>/schedule" class="link-sm">전체 보기</a>

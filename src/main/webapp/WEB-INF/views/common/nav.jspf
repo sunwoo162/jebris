@@ -8,6 +8,7 @@
     </a>
     <nav class="menu">
         <a href="<%= ctx %>/main" class="<%= "main".equals(activeMenu) ? "active" : "" %>">메인</a>
+        <a href="<%= ctx %>/briefing" class="<%= "briefing".equals(activeMenu) ? "active" : "" %>">브리핑</a>
         <a href="<%= ctx %>/schedule" class="<%= "schedule".equals(activeMenu) ? "active" : "" %>">일정</a>
         <a href="<%= ctx %>/inbox" class="<%= "inbox".equals(activeMenu) ? "active" : "" %>">알림함<span class="nav-badge" id="inboxBadge" data-src="<%= ctx %>/api/inbox?view=count" hidden style="margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700;color:#070d18;background:var(--accent);"></span></a>
         <a href="<%= ctx %>/history" class="<%= "history".equals(activeMenu) ? "active" : "" %>">대화 기록</a>

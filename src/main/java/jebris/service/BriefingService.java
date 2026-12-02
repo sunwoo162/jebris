@@ -156,6 +156,30 @@ public final class BriefingService {
                 next == null ? null : next.toInstant(), todayDone);
     }
 
+    /** 화면 한 번에 필요한 것 (F-17). immediate는 이번 호출에서 바로 알림으로 정해진 것 */
+    public record Today(Briefing briefing, Status status, InterestSettings settings, List<Delivery> immediate) {}
+
+    /**
+     * 화면을 열거나 /api/briefing을 부를 때 쓴다 (F-17). 먼저 {@link #dispatch}로 때가 된 브리핑·알림을
+     * 정하고(DB 기본 키로 한 번만 정해지므로 여러 번 불러도 같다), 오늘 브리핑과 상태를 읽는다.
+     * 글은 규칙 문장뿐이고 AI를 부르지 않는다.
+     */
+    public Today today(long memberId) throws SQLException {
+        Dispatch dispatch = dispatch(memberId);
+        return new Today(todayBriefing(memberId), status(memberId), settings(memberId), dispatch.immediate());
+    }
+
+    /** 저장된 설정, 없으면 기본값 */
+    public InterestSettings settingsOf(long memberId) throws SQLException {
+        InterestService.requireMember(memberId);
+        return settings(memberId);
+    }
+
+    /** 지금 시각 (테스트는 시계를 주입한다) */
+    public Instant now() {
+        return clock.instant();
+    }
+
     // ---------- 내부 ----------
 
     private InterestSettings settings(long memberId) throws SQLException {

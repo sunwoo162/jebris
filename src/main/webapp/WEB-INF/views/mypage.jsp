@@ -55,6 +55,11 @@
     </section>
 
     <section class="panel card-section">
+        <h2>알림·브리핑</h2>
+        <p class="page-sub">아침 브리핑 시각, 조용한 시간, 음성으로 읽기는 <a href="<%= ctx %>/briefing#settings">브리핑 설정</a>에서 바꿔요.</p>
+    </section>
+
+    <section class="panel card-section">
         <h2>비밀번호 변경</h2>
         <form method="post" action="<%= ctx %>/mypage" class="form">
             <input type="hidden" name="_csrf" value="<%= H.e(csrfToken) %>">
