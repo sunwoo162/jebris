@@ -9,6 +9,7 @@
     <nav class="menu">
         <a href="<%= ctx %>/main" class="<%= "main".equals(activeMenu) ? "active" : "" %>">메인</a>
         <a href="<%= ctx %>/schedule" class="<%= "schedule".equals(activeMenu) ? "active" : "" %>">일정</a>
+        <a href="<%= ctx %>/inbox" class="<%= "inbox".equals(activeMenu) ? "active" : "" %>">알림함<span class="nav-badge" id="inboxBadge" data-src="<%= ctx %>/api/inbox?view=count" hidden style="margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700;color:#070d18;background:var(--accent);"></span></a>
         <a href="<%= ctx %>/history" class="<%= "history".equals(activeMenu) ? "active" : "" %>">대화 기록</a>
         <a href="<%= ctx %>/mypage" class="<%= "mypage".equals(activeMenu) ? "active" : "" %>">내 정보</a>
     </nav>
@@ -20,4 +21,6 @@
         </form>
     </div>
 </header>
+<%-- 알림함 배지·알림함 화면 (P2-C2). 배지는 GET /api/inbox?view=count 로 읽지 않은 수만 가져온다. --%>
+<script src="<%= ctx %>/js/inbox.js" defer></script>
 <%@ include file="/WEB-INF/views/common/flash.jspf" %>

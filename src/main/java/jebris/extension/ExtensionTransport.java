@@ -8,11 +8,21 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+import java.util.function.LongFunction;
 
-/** Sends v1 requests with an extension token only to the configured backend's matching endpoint. */
-final class ExtensionTransport implements ExtensionRouter.Transport {
+/**
+ * Sends v1 requests with an extension token only to the configured backend's matching endpoint.
+ *
+ * <p>The class is public only for {@link #production} and {@link #linkedUserRefs} (P2-C2), so callers outside
+ * this package get the real HTTPS transport without seeing its constructor or test hooks. Nothing is sent
+ * unless CAREERON_API is an https ".../v1" URL and JEBRIS_EXTENSION_TOKEN_&lt;ID&gt; is set; tokens are read from
+ * the environment on each send and never stored in code.
+ */
+public final class ExtensionTransport implements ExtensionRouter.Transport {
+    private static final System.Logger LOG = System.getLogger(ExtensionTransport.class.getName());
     private static final int MAX_BODY_BYTES = 64 * 1024;
     private final URI backend;
     private final Function<String, String> token;
@@ -29,6 +39,26 @@ final class ExtensionTransport implements ExtensionRouter.Transport {
         return new ExtensionTransport(env.apply("CAREERON_API"),
                 id -> env.apply("JEBRIS_EXTENSION_TOKEN_" + id.toUpperCase(Locale.ROOT).replace('-', '_')),
                 ExtensionTransport::sendRequest);
+    }
+
+    /** The real HTTPS transport for the process environment (P2-C2). Fails closed while unconfigured. */
+    public static ExtensionRouter.Transport production() {
+        return production(System::getenv);
+    }
+
+    /** Same as {@link #production()} with an explicit environment (tests pass a map lookup). */
+    public static ExtensionRouter.Transport production(Function<String, String> env) {
+        return configured(env);
+    }
+
+    /**
+     * Backend-provisioned userRefs from JEBRIS_EXTENSION_USER_REFS_FILE, the same file {@link ExtensionRouter}
+     * uses. An unset, unreadable or invalid file links nobody, so every call stays unavailable.
+     */
+    public static LongFunction<String> linkedUserRefs(Function<String, String> env) {
+        Map<Long, String> links = ExtensionAccountLinks.load(env.apply("JEBRIS_EXTENSION_USER_REFS_FILE"),
+                warning -> LOG.log(System.Logger.Level.WARNING, warning));
+        return links::get;
     }
 
     @Override
