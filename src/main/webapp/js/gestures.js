@@ -20,7 +20,8 @@
  *      hold: 800,               // (선택) 이만큼 유지하면 event 발생
  *      detect: function (ctx) { return ctx.hand && ctx.fingers(ctx.hand).thumb; }
  *    });
- *    → 동작에 기능을 연결하려면 jarvis.js 의 GESTURE_ACTIONS 에 id를 추가.
+ *    → 동작에 기능을 연결하려면 commands-core.js 의 INPUTS·DEFAULT_BINDINGS 에 'gesture:<id>'를 추가
+ *      (명령 연결·오작동 방지·취소는 commands.js). commands.js 가 없을 때는 jarvis.js 의 GESTURE_ACTIONS.
  */
 (function () {
     'use strict';
@@ -264,8 +265,9 @@
     });
 
     // --- 몸 자세 (포즈) ---
+    // hold: 이만큼 유지하면 한 번 event 발생 (F-16: 양손 들기 → 다음 카드, 가리키기 → 이전 카드)
     register({
-        id: 'both_hands_up', label: '양손 들기', emoji: '🙌', priority: 40,
+        id: 'both_hands_up', label: '양손 들기', emoji: '🙌', priority: 40, hold: 1000,
         detect: function (ctx) {
             var b = ctx.body; if (!b || !b.lWrist || !b.rWrist) return false;
             var top = b.shoulderY - b.shoulderW * 0.25;
@@ -306,7 +308,7 @@
         detect: function (ctx) { return anyHand(ctx, function (f) { return f.index && f.middle && !f.ring && !f.pinky; }); }
     });
     register({
-        id: 'point', label: '가리키기', emoji: '☝️', priority: 62,
+        id: 'point', label: '가리키기', emoji: '☝️', priority: 62, hold: 1000,
         detect: function (ctx) { return anyHand(ctx, function (f) { return f.index && !f.middle && !f.ring && !f.pinky; }); }
     });
     register({

@@ -405,6 +405,9 @@
     });
 
     // ---------- 호출: 동작(웹캠 제스처) / 소리(박수 소리) + 제스처 → 기능 연결 ----------
+    //  F-16: commands.js(JebrisCommands)가 있으면 입력 → 명령 연결·오작동 방지·취소는 그쪽이 맡는다.
+    //        (명령 표: commands-core.js DEFAULT_BINDINGS, 기능: 아래 registerCommands())
+    //  GESTURE_ACTIONS 는 commands.js 가 없을 때, 또는 명령 표에 없는 제스처에 쓰는 예비 연결이다.
     //  새 제스처에 기능을 붙이려면 여기에 id: function(detail){...} 를 추가 (id는 gestures.js 참고)
     var GESTURE_ACTIONS = {
         double_clap: function () { if (triggerUses('motion')) summon('motion'); },
@@ -522,7 +525,10 @@
     function startSound() {
         if (clap) return;
         clap = new JebrisClap({
-            onDouble: function () { summon('sound'); },
+            onDouble: function () {
+                if (window.JebrisCommands) window.JebrisCommands.input('clap:double', { source: 'sound' });
+                else summon('sound');
+            },
             onClap: function () { $('visionPanel').classList.add('clap-hit'); setTimeout(function () { $('visionPanel').classList.remove('clap-hit'); }, 160); },
             onLevel: function (level, threshold) {
                 $('clapLevel').style.width = (level * 100).toFixed(1) + '%';
@@ -596,9 +602,38 @@
             $('visionPanel').classList.add('clap-hit');
             setTimeout(function () { $('visionPanel').classList.remove('clap-hit'); }, 300);
         }
+        var cmds = window.JebrisCommands;
+        if (cmds && cmds.knows('gesture:' + d.id)) {
+            if (d.id === 'double_clap' && !triggerUses('motion')) return;   // 호출 방식에 웹캠 박수가 없으면 무시
+            cmds.input('gesture:' + d.id, { source: 'motion' });
+            return;
+        }
         var action = GESTURE_ACTIONS[d.id];
         if (action) action(d);
     });
+
+    // F-16: 명령 → 기능. 함수가 false를 돌려주면 "지금은 할 일이 없어요"로 표시하고 되돌리기 대상에서 뺀다.
+    function speakingNow() { return !!(audio || (window.speechSynthesis && speechSynthesis.speaking)); }
+    function registerCommands(cmds) {
+        cmds.handle('summon', function (cmd) {
+            summon(cmd.input === 'clap:double' ? 'sound' : 'motion');
+            return core.getAttribute('data-state') === 'wake';
+        }, function () {
+            cancelAll('↩ 호출을 되돌렸어요');
+        });
+        cmds.handle('stop', function () {
+            if (!speakingNow()) return false;
+            cancelAll('✋ 손바닥 — 멈췄어요');
+            return true;
+        });
+        cmds.handle('cancel', function (cmd) {
+            if (core.getAttribute('data-state') === 'idle' && !audio) return false;
+            cancelAll(cmd.input === 'gesture:wave' ? '👋 손 흔들기 — 취소했어요' : '취소했어요');
+            return true;
+        });
+        // card.next/prev/select/dismiss 는 기능을 붙이지 않는다: 카드·기획안 화면이 'jebris:command' 이벤트를 구독한다.
+    }
+    if (window.JebrisCommands) registerCommands(window.JebrisCommands);
 
     triggerMode.addEventListener('change', function () {
         try { localStorage.setItem(TRIGGER_KEY, triggerMode.value); } catch (e) { /* 무시 */ }
