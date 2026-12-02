@@ -2,6 +2,7 @@ package jebris.controller;
 
 import java.io.IOException;
 import java.sql.SQLException;
+import java.time.Clock;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -13,12 +14,15 @@ import jebris.dao.MemberDAO;
 import jebris.dto.Member;
 import jebris.util.PasswordUtil;
 import jebris.util.Web;
+import jebris.web.LoginAttemptLimiter;
 
 @WebServlet("/login")
 public class LoginServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
     private final MemberDAO memberDAO = new MemberDAO();
+    /** 아이디별 5회, IP별 20회 실패 / 15분 (P2-G). 메모리에만 있어 서버를 다시 켜면 초기화된다. */
+    private final LoginAttemptLimiter limiter = new LoginAttemptLimiter(Clock.systemUTC());
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -40,13 +44,23 @@ public class LoginServlet extends HttpServlet {
             Web.view(req, resp, "login");
             return;
         }
+        String clientIp = Web.clientIp(req);
+        if (limiter.isBlocked(loginId, clientIp)) {
+            // 아이디가 있는지 없는지 드러내지 않도록 같은 문구를 쓰고 비밀번호는 확인하지 않는다.
+            resp.setStatus(429);
+            req.setAttribute("error", "로그인 시도가 너무 많아요. 잠시 후 다시 시도해 주세요.");
+            Web.view(req, resp, "login");
+            return;
+        }
         try {
             Member member = memberDAO.findByLoginId(loginId);
             if (member == null || !PasswordUtil.verify(password, member.getPassword())) {
+                limiter.recordFailure(loginId, clientIp);
                 req.setAttribute("error", "아이디 또는 비밀번호가 맞지 않아요.");
                 Web.view(req, resp, "login");
                 return;
             }
+            limiter.recordSuccess(loginId);
             // 세션 고정 공격을 막기 위해 로그인할 때 세션을 새로 만든다.
             HttpSession old = req.getSession(false);
             if (old != null) {

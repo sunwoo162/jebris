@@ -27,6 +27,7 @@
     <section class="panel card-section">
         <h2>프로필</h2>
         <form method="post" action="<%= ctx %>/mypage" class="form">
+            <input type="hidden" name="_csrf" value="<%= H.e(csrfToken) %>">
             <input type="hidden" name="action" value="profile">
             <label class="field">
                 <span>아이디</span>
@@ -56,6 +57,7 @@
     <section class="panel card-section">
         <h2>비밀번호 변경</h2>
         <form method="post" action="<%= ctx %>/mypage" class="form">
+            <input type="hidden" name="_csrf" value="<%= H.e(csrfToken) %>">
             <input type="hidden" name="action" value="password">
             <label class="field">
                 <span>현재 비밀번호</span>
@@ -81,6 +83,7 @@
         <h2>회원 탈퇴</h2>
         <p class="page-sub">탈퇴하면 일정과 대화 기록이 모두 삭제되고 되돌릴 수 없어요.</p>
         <form method="post" action="<%= ctx %>/mypage" class="form inline-form" data-confirm="정말 탈퇴할까요? 모든 데이터가 삭제돼요.">
+            <input type="hidden" name="_csrf" value="<%= H.e(csrfToken) %>">
             <input type="hidden" name="action" value="withdraw">
             <input type="password" name="password" required placeholder="비밀번호 확인" autocomplete="current-password">
             <button type="submit" class="btn btn-danger">탈퇴하기</button>

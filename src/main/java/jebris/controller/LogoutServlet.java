@@ -24,8 +24,10 @@ public class LogoutServlet extends HttpServlet {
         Web.redirect(req, resp, "/login");
     }
 
+    /** GET으로는 로그아웃하지 않는다 (P2-G). 이미지 태그나 링크 미리보기로 로그아웃되는 것을 막는다. */
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        doPost(req, resp);
+        resp.setHeader("Allow", "POST");
+        resp.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
     }
 }

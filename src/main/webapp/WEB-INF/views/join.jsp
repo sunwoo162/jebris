@@ -35,6 +35,7 @@
     <% } %>
 
     <form method="post" action="<%= ctx %>/join" class="form" id="joinForm">
+        <input type="hidden" name="_csrf" value="<%= H.e(csrfToken) %>">
         <label class="field">
             <span>아이디 <small>영문·숫자·_ 4~20자</small></span>
             <input type="text" name="loginId" value="<%= H.e(loginId) %>" required pattern="[A-Za-z0-9_]{4,20}" maxlength="20" autocomplete="username">

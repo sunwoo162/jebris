@@ -219,6 +219,54 @@
     // ---------- 서버로 보내기 ----------
     var busy = false;
 
+    // CSRF 토큰 (P2-G): head.jspf가 그린 meta에서 읽어 헤더로 보낸다.
+    var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    var csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+
+    // 사용자 메시지마다 요청 번호(UUID)를 하나 만들고, 재시도할 때는 같은 번호를 보낸다 (P2-G).
+    // 서버는 같은 번호의 재시도에 저장된 답을 돌려주므로 일정·대화 기록이 두 번 생기지 않는다.
+    function newRequestId() {
+        var c = window.crypto;
+        if (c && typeof c.randomUUID === 'function') {
+            try { return c.randomUUID(); } catch (e) { /* https가 아니면 아래 방식으로 만든다 */ }
+        }
+        var b = new Uint8Array(16);
+        if (c && typeof c.getRandomValues === 'function') {
+            c.getRandomValues(b);
+        } else {
+            for (var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+        }
+        b[6] = (b[6] & 0x0f) | 0x40;
+        b[8] = (b[8] & 0x3f) | 0x80;
+        var h = Array.prototype.map.call(b, function (x) { return (x + 0x100).toString(16).slice(1); }).join('');
+        return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+    }
+
+    // 네트워크 오류나 409(같은 요청을 아직 처리 중)일 때만 같은 요청 번호로 다시 보낸다.
+    var RETRY_DELAYS = [1000, 2500];
+    function postChat(body, requestId, attempt) {
+        function retryLater() {
+            return new Promise(function (resolve) { setTimeout(resolve, RETRY_DELAYS[attempt]); })
+                .then(function () { return postChat(body, requestId, attempt + 1); });
+        }
+        return fetch(ctx + '/api/chat', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                'Accept': 'application/json',
+                'X-CSRF-Token': csrfToken,
+                'X-Request-Id': requestId
+            },
+            body: body
+        }).then(function (res) {
+            if (res.status === 409 && attempt < RETRY_DELAYS.length) return retryLater();
+            return res;
+        }, function (err) {
+            if (attempt < RETRY_DELAYS.length) return retryLater();
+            throw err;
+        });
+    }
+
     function send(text) {
         if (busy) return;
         busy = true;
@@ -234,11 +282,7 @@
         body.set('text', text);
         body.set('voice', voiceToggle.checked ? 'true' : 'false');
 
-        fetch(ctx + '/api/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'Accept': 'application/json' },
-            body: body.toString()
-        })
+        postChat(body.toString(), newRequestId(), 0)
             .then(function (res) {
                 if (res.status === 401) { location.href = ctx + '/login'; throw new Error('login'); }
                 return res.json();

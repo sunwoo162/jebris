@@ -26,6 +26,7 @@
         </div>
         <% if (chats != null && !chats.isEmpty() && (q == null || q.isEmpty())) { %>
             <form method="post" action="<%= ctx %>/history" data-confirm="대화 기록을 모두 삭제할까요? 되돌릴 수 없어요.">
+                <input type="hidden" name="_csrf" value="<%= H.e(csrfToken) %>">
                 <input type="hidden" name="action" value="clear">
                 <button type="submit" class="btn btn-danger">전체 삭제</button>
             </form>
@@ -55,6 +56,7 @@
                         <span class="badge badge-intent-<%= H.e(c.getIntent()) %>"><%= H.e(H.intentLabel(c.getIntent())) %></span>
                         <time><%= H.e(H.dateTime(c.getCreatedAt())) %></time>
                         <form method="post" action="<%= ctx %>/history" data-confirm="이 대화를 삭제할까요?">
+                            <input type="hidden" name="_csrf" value="<%= H.e(csrfToken) %>">
                             <input type="hidden" name="action" value="delete">
                             <input type="hidden" name="id" value="<%= c.getChatId() %>">
                             <button type="submit" class="icon-btn" aria-label="삭제" title="삭제">&times;</button>

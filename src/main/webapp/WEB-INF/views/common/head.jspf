@@ -1,5 +1,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<%
+    // CSRF 토큰 (P2-G): 화면을 그릴 때 세션에 만든다. 폼은 _csrf 숨은 필드, fetch는 X-CSRF-Token 헤더로 보낸다.
+    String csrfToken = jebris.util.Web.csrfToken(request);
+%>
+<meta name="csrf-token" content="<%= H.e(csrfToken) %>">
 <title><%= H.e(pageTitle) %> · J.E.B.R.I.S</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='26' fill='none' stroke='%235FD4EA' stroke-width='6' stroke-dasharray='30 10'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%235FD4EA'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">

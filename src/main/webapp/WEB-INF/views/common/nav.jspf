@@ -15,6 +15,7 @@
     <div class="user">
         <span class="user-name"><b><%= H.e(navMember == null ? "" : navMember.getMemberName()) %></b>님</span>
         <form method="post" action="<%= ctx %>/logout">
+            <input type="hidden" name="_csrf" value="<%= H.e(csrfToken) %>">
             <button type="submit" class="btn btn-ghost btn-sm">로그아웃</button>
         </form>
     </div>

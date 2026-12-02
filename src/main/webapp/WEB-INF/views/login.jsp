@@ -29,6 +29,7 @@
     <% } %>
 
     <form method="post" action="<%= ctx %>/login" class="form" autocomplete="on">
+        <input type="hidden" name="_csrf" value="<%= H.e(csrfToken) %>">
         <label class="field">
             <span>아이디</span>
             <input type="text" name="loginId" value="<%= H.e(loginId) %>" required maxlength="20" autofocus autocomplete="username">

@@ -39,6 +39,15 @@
         <session-timeout>120</session-timeout>
     </session-config>
 
+    <!-- 403: CSRF 토큰이 없거나 틀림 (CsrfFilter), 405: GET /logout 등 -->
+    <error-page>
+        <error-code>403</error-code>
+        <location>/WEB-INF/views/error.jsp</location>
+    </error-page>
+    <error-page>
+        <error-code>405</error-code>
+        <location>/WEB-INF/views/error.jsp</location>
+    </error-page>
     <error-page>
         <error-code>404</error-code>
         <location>/WEB-INF/views/error.jsp</location>
