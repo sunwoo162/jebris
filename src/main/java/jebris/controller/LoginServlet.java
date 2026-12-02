@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jebris.dao.MemberDAO;
 import jebris.dto.Member;
+import jebris.extension.opportunity.InboxRuntime;
 import jebris.util.PasswordUtil;
 import jebris.util.Web;
 import jebris.web.LoginAttemptLimiter;
@@ -68,6 +69,8 @@ public class LoginServlet extends HttpServlet {
             }
             member.setPassword(null);
             req.getSession(true).setAttribute(Web.LOGIN_MEMBER, member);
+            // 알림함 동기화 (P2-C2): 백그라운드·10분에 한 번. 예외를 던지지 않아 로그인을 늦추거나 막지 않는다.
+            InboxRuntime.afterLogin(member.getMemberId());
             Web.flash(req, member.getMemberName() + "님, 다시 오신 걸 환영해요.", "ok");
             Web.redirect(req, resp, "/main");
         } catch (SQLException e) {
