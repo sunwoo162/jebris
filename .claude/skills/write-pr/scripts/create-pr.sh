@@ -1,4 +1,5 @@
 #!/bin/bash
+# Creates a GitHub PR. Run only after explicit founder approval (AGENTS.md: no push / PR creation without it).
 set -e
 
 TITLE="${1:?Error: PR title is required. Usage: create-pr.sh <title> <body-file> [label1,label2,...]}"
@@ -12,8 +13,9 @@ fi
 
 CURRENT=$(git branch --show-current)
 case "$CURRENT" in
-  feature/*)  BASE="develop" ;;
-  develop)    BASE="master" ;;
+  feat/*|fix/*|docs/*|test/*|refactor/*|perf/*|chore/*|ci/*|build/*|revert/*|add/*|update/*|feature/*)
+              BASE="develop" ;;
+  develop)    BASE="main" ;;
   *)          BASE=$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo "develop") ;;
 esac
 

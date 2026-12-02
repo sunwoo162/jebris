@@ -1,15 +1,25 @@
 ---
 name: resolve-reviews
-description: Collect PR review comments, critically assess each one against project conventions, auto-apply valid ones, post refutation replies for invalid ones, and prompt for partial ones.
+description: Collect PR review comments, critically assess each one against project conventions (AGENTS.md, career-on WORKFLOW.md) and the real stack (Java 17, Jakarta Servlet 6, JSP, JDBC, Oracle 11g XE), apply valid ones as local commits, and draft replies. Pushing and posting replies require explicit founder approval.
 disable-model-invocation: true
-allowed-tools: Bash(bash *get-pr-data.sh:*), Bash(gh api:*), Bash(gh pr view:*), Bash(gh repo:*), Bash(git add:*), Bash(git commit:*), Bash(git log:*), Bash(git push:*), Bash(git rev-parse:*), Bash(rm:*), Edit, Read
+allowed-tools: Bash(bash *get-pr-data.sh:*), Bash(gh pr view:*), Bash(gh repo:*), Bash(git add:*), Bash(git commit:*), Bash(git log:*), Bash(git rev-parse:*), Bash(bash tools/run-tests.sh:*), Bash(rm -rf .pr-tmp:*), Edit, Read
 ---
+
+## Approval gate (read first)
+
+Root `AGENTS.md` §금지 forbids `git push` and other outward actions without explicit founder approval. In this skill:
+
+- Steps 1–4 are local (reading PR data, editing files, local commits) and can run normally.
+- **Step 5 (`git push`) and Step 6 (posting GitHub replies via `gh api`) run only after the founder has explicitly approved them in this session.** Without approval, stop after Step 4 and hand the report plus drafted replies to the user.
+- Never force-push (`.claude/hooks/command-guard.sh` blocks it anyway).
 
 ## Step 1 — Collect PR Data
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/scripts/get-pr-data.sh"
 ```
+
+This only reads from GitHub (`gh pr view`, `gh api` GET) and writes to `.pr-tmp/`.
 
 Output files:
 - `.pr-tmp/pr_comments.json` — inline review comments (id, path, line, body, user)
@@ -26,57 +36,60 @@ gh pr view --json number,baseRefName -q '{number: .number, base: .baseRefName}'
 
 ## Step 2 — Load Rules and Assess Each Comment
 
-Before assessing any comment, discover and read all project convention files:
+Before assessing any comment, read the project rule sources in full:
 
-```bash
-find .claude/rules -name "*.md" 2>/dev/null
-```
+1. Root `AGENTS.md` (`CLAUDE.md` just includes it)
+2. career-on `docs/program/WORKFLOW.md` (locally `../career-on-codex/docs/program/WORKFLOW.md`) — commits, PRs, review criteria, Definition of Done
+3. `.claude/skills/security-checklist/SKILL.md` — for security-related comments
+4. `.github/PULL_REQUEST_TEMPLATE.md`
 
-Read each returned file in full. These are the authoritative rules for judging each review comment.
+This repository has no `.claude/rules/`, `.gemini/styleguide.md` or `CONTRIBUTING.md`.
 
-**Rule priority**: `CLAUDE.md` > `.claude/rules/**` > `.gemini/styleguide.md` > `CONTRIBUTING.md`
+**Rule priority**: `AGENTS.md` > `WORKFLOW.md` > skills under `.claude/skills/` > general best practice
 
 For each comment in `pr_comments.json`, apply the following **layered judgment criteria**:
 
 ### Judgment criteria (priority order)
 
-1. **Project conventions** (primary): apply rules discovered above
-   - DTO annotation rules, commit scope, logging style, exception message format, etc.
-2. **Language/framework best practices** (secondary): Kotlin official guide, Spring Boot recommendations
+1. **Project conventions** (primary): rules from the sources above
+   - e.g. JDBC uses `PreparedStatement` only, user-facing text is Korean 해요체, user personal data never leaves the service, no flash-next call for rule-decidable requests (ADR-014), behavior changes need tests, commit format and `Task:` trailer
+2. **Language/platform best practices** (secondary): Java 17, Jakarta Servlet 6 / Tomcat 10.1 (`jakarta.*`, not `javax.*`), JSP with `H.e(...)` escaping, plain JDBC with try-with-resources, Oracle 11g SQL (no `FETCH FIRST`, no identity columns — use sequences)
    - Apply only when no matching project rule exists
+   - Comments that assume Spring, Kotlin, JPA, Gradle or Maven do not apply as written; judge the underlying intent against the real stack
 
 ### Verdicts
 
-- **VALID**: reviewer is correct → attempt auto code fix
-- **INVALID**: reviewer is wrong with a clear refutation → skip, post refutation reply
+- **VALID**: reviewer is correct → attempt a local code fix
+- **INVALID**: reviewer is wrong with a clear refutation → skip, draft refutation reply
 - **PARTIAL**: intent is correct but application method or scope is ambiguous → confirm with AskUserQuestion
 
-Always cite a specific source in the rationale (e.g. `CLAUDE.md §Logging Style`, `Kotlin: prefer val over var`).
+Always cite a specific source in the rationale (e.g. `AGENTS.md §반드시 (PreparedStatement)`, `WORKFLOW.md §4`, `security-checklist §3 XSS`).
 
 ## Step 3 — Act on Each Verdict
 
-### VALID → Auto fix
+### VALID → Local fix
 
 1. Read the target file with the Read tool
 2. Apply the reviewer's concern with the Edit tool
-3. If the changes have not been committed yet, commit them
-4. Record the short commit hash for use in Step 5:
+3. Run `bash tools/run-tests.sh` and confirm exit 0
+4. Commit locally following `.claude/skills/git-commit` rules (Conventional Commits + `Task:` trailer; stage files by path)
+5. Record the short commit hash for the reply:
    ```bash
    git rev-parse --short=7 HEAD
    ```
 
-On failure: record the reason and fall back to PARTIAL.
+On failure (edit or tests): record the reason and fall back to PARTIAL.
 
 ### INVALID → Skip
 
-Do not modify any code. Record the refutation rationale for Step 5.
+Do not modify any code. Record the refutation rationale for the reply draft.
 
 ### PARTIAL → Confirm with AskUserQuestion
 
 Use the AskUserQuestion tool to ask:
 
 ```
-⚠️ PARTIAL: [file:line] (reviewer)
+PARTIAL: [file:line] (reviewer)
 Review: "..."
 Rationale: ...
 Accept? (y / n / s = skip for now)
@@ -86,36 +99,40 @@ Accept? (y / n / s = skip for now)
 - `n`: treat as INVALID, skip
 - `s` / other: record as PENDING
 
-## Step 4 — Print Report
+## Step 4 — Print Report and Reply Drafts
 
 ```
 ## resolve-reviews Results
 
 | # | Reviewer | File | Verdict | Rationale | Action |
 |---|----------|------|---------|-----------|--------|
-| 1 | alice | Foo.kt:12 | ✅ VALID | CLAUDE.md §Logging Style | Auto-fixed (abc1234) |
-| 2 | bob | Bar.kt:34 | ❌ INVALID | CLAUDE.md §Exception Message | Skipped |
-| 3 | alice | Baz.kt:56 | ⚠️ PARTIAL | - | PENDING |
+| 1 | alice | ScheduleDAO.java:45 | VALID | AGENTS.md §반드시 (PreparedStatement) | Fixed locally (abc1234) |
+| 2 | bob | MainServlet.java:34 | INVALID | WORKFLOW.md §4 | Skipped |
+| 3 | alice | main.jsp:56 | PARTIAL | - | PENDING |
 ```
 
-## Step 5 — Push Commits
+Below the table, list the drafted reply for each comment using `${CLAUDE_SKILL_DIR}/references/reply-formats.md`, plus the test command and exit code.
 
-If any VALID fixes were committed in Step 3, push them before posting replies so the referenced commit hashes are visible on GitHub:
+If the founder has not approved pushing and posting, **stop here**.
+
+## Step 5 — Push Commits (founder approval required)
+
+Only with explicit founder approval. Push the fixes before posting replies so the referenced commit hashes are visible on GitHub:
 
 ```bash
 git push
 ```
 
-## Step 6 — Post GitHub Replies
+Never use `--force`.
 
-Post an inline reply for each comment. Always quote `path` and `comment_id` to prevent shell injection.
+## Step 6 — Post GitHub Replies (founder approval required)
+
+Only with explicit founder approval. Post an inline reply for each comment. Always quote `path` and `comment_id` to prevent shell injection.
 
 ```bash
 gh api "repos/<owner>/<repo>/pulls/<pr_number>/comments/<comment_id>/replies" \
   -f body="<reply_body>"
 ```
-
-For reply body templates, read `${CLAUDE_SKILL_DIR}/references/reply-formats.md`.
 
 ## Step 7 — Cleanup
 

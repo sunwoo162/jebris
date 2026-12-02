@@ -19,13 +19,13 @@ allowed-tools: Read, Grep, Glob, Bash
 | Servlet/필터 | 404(주소·@WebServlet), 405(GET/POST), 302 반복(LoginFilter) |
 | JDBC/Oracle | `SQLException`, `ORA-xxxxx`, `ClassNotFoundException: oracle.jdbc` |
 | 제브 API | 401(키), 403(권한), 429(사용량·동시 요청), 502/503(서버) |
-| 환경 | Tomcat 버전(jakarta/javax), JDK 버전, 포트 충돌(8080, 1521) |
+| 환경 | Tomcat 10.1(jakarta, javax 아님), JDK 17, 포트 충돌(로컬 Tomcat은 8090 — Oracle XE가 8080을 씀, Oracle 1521) |
 
 ## 2. 가설 세우기
 - 가능한 원인을 1~3개 적고, 각각 **어떻게 확인할지**를 함께 적는다.
 - 자주 나는 원인
   - `ORA-01017`: DB 계정/비밀번호 → `config.properties`
-  - `ORA-00942`: 테이블 없음 → `setup_db.bat` 실행 여부
+  - `ORA-00942`: 테이블 없음 → 먼저 `SELECT table_name FROM user_tables`로 어떤 테이블이 없는지 확인한다. 알림·관심 테이블(`NOTIFICATION`, `INTEREST_*`, `BRIEFING_RUN` 등)이면 `sql/03_*.sql`·`sql/04_*.sql` 적용 여부를 본다. **`setup_db.bat`(`tools/DbSetup.java`)과 `sql/02_schema.sql`은 MEMBER·SCHEDULE·CHAT_LOG를 DROP 후 다시 만들어 데이터를 지운다.** 직접 실행하지 말고, 빈 로컬 DB일 때만 사용자(창업자)에게 실행을 요청한다. 학교 서버 DB에는 절대 쓰지 않는다 (`AGENTS.md` §금지)
   - `ORA-12505`/`12514`: SID·서비스 이름 → 11g XE는 `@localhost:1521:XE`
   - `ORA-12541`: 리스너 꺼짐 → services.msc의 OracleXETNSListener
   - `jakarta.servlet` 컴파일 오류: Targeted Runtime이 Tomcat 10이 아님
@@ -37,7 +37,9 @@ allowed-tools: Read, Grep, Glob, Bash
 
 ## 4. 수정과 확인
 - 원인이 확인된 곳만 최소한으로 고친다.
+- 가능하면 버그를 재현하는 테스트를 `src/test/java`에 먼저 추가해 실패를 확인하고, 수정 후 `bash tools/run-tests.sh`(또는 `powershell tools/run-tests.ps1`)가 exit 0인지 확인한다 (`AGENTS.md` §반드시).
 - 고친 뒤 같은 재현 순서로 다시 확인하고, 비슷한 코드(다른 DAO, 다른 Servlet)에도 같은 문제가 있는지 찾는다.
+- 디버깅 중에도 `deploy_server.bat`, `git push`, 학교 서버 접속·수정은 하지 않는다. `config.properties`·API 키 값은 로그나 보고에 출력하지 않는다 (`AGENTS.md` §금지).
 
 ## 보고 형식
 ```

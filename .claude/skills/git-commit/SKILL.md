@@ -1,8 +1,12 @@
 ---
 name: git-commit
-description: Create Git commits by splitting changes into logical units following project conventions. Handles Git Flow automatically — detects develop branch and checks out a feature branch before committing.
+description: Create local Git commits by splitting changes into logical units following the project conventions (Conventional Commits + required Task trailer, see AGENTS.md and career-on docs/program/WORKFLOW.md §4). If on develop, creates a task branch first. Never pushes.
 allowed-tools: Bash
 ---
+
+Rules source: root `AGENTS.md` (wins on conflict) and `guinyoon/career-on` `docs/program/WORKFLOW.md` §2 (branches) and §4 (commits). Locally: `../career-on-codex/docs/program/WORKFLOW.md`.
+
+This skill only creates **local** commits. `git push`, PR creation, `publish_github.bat` and `deploy_server.bat` need explicit founder approval (`AGENTS.md` §금지) and are not part of this skill.
 
 ## Step 0 — Branch Check (Required)
 
@@ -12,42 +16,56 @@ Check the current branch first:
 git branch --show-current
 ```
 
-**If current branch is `develop`:**
+**If current branch is `develop` (or `main`):**
 
-This project uses Git Flow. Feature branches must be created from `develop` and merged back into `develop`.
+All task work branches off `develop` and goes back via review. Do not commit directly on `develop` or `main`.
 
 1. Analyze all changes with `git status` and `git diff`
-2. Infer an appropriate branch name from the changes:
-   - Format: `<type>/<kebab-case-description>` — use the same type as the planned commit (exception: use `cicd/` for `ci/cd` type)
-   - Reflect the domain scope in the name
-   - Examples: `add/add-student-major-filter`, `fix/auth-api-key-deletion`, `refactor/optimize-club-query`
+2. Infer a branch name:
+   - Format: `<type>/<TASK-ID>-<short-english-slug>` — TASK-ID is the `id` in career-on `docs/program/feature-list.json`
+   - Examples: `feat/P2-C-opportunity-inbox`, `fix/P0-07-deploy-committed-only`, `docs/S0-14-skills-guide`
+   - If no task ID is known, ask the user instead of inventing one
 3. Create and checkout the branch:
    ```bash
-   git checkout -b <type>/<inferred-name>
+   git checkout -b <type>/<TASK-ID>-<slug>
    ```
+   For parallel work, prefer a separate worktree: `git worktree add ../.worktrees/jebris-<TASK-ID> -b <branch> develop`
 4. Proceed with the commit flow below
 
-**If current branch is NOT `develop`:** proceed directly to the commit flow.
+**If current branch is NOT `develop`/`main`:** proceed directly to the commit flow.
 
 ---
 
 ## Commit Message Rules
 
-Format: `type(scope): description`
+Format ([Conventional Commits](https://www.conventionalcommits.org/)):
 
-- **Types**: `add` / `update` / `fix` / `refactor` / `ci/cd` / `docs` / `test` / `merge`
-- **Scope**: domain name by default — for the full selection table, read `${CLAUDE_SKILL_DIR}/references/scope-guide.md`; for type/scope conventions, read `${CLAUDE_SKILL_DIR}/references/commit-conventions.md`
-- **Description**: Korean, no period, avoid endings: `~한다/~된다`, `~하기`, `~합니다/~됩니다`, `~했습니다`
-  - Good examples: `엔티티 필드 추가`, `트랜잭션 롤백 방지`, `로직 개선`
-- Subject line only (no body)
+```
+<type>(<scope>): <description>
+
+<optional body: why, and what was verified>
+
+Task: <TASK-ID>
+Co-Authored-By: <AI tool name> <noreply@...>   (only when an AI helped write it)
+```
+
+- **Types**: `feat` / `fix` / `docs` / `test` / `refactor` / `perf` / `chore` / `ci` / `build` / `revert`
+  - The team's older `add` / `update` types are still accepted (read as `feat` and `feat|refactor`), but prefer the standard types for new commits
+- **Scope**: domain name, not module name — read `${CLAUDE_SKILL_DIR}/references/scope-guide.md`; for type/scope conventions read `${CLAUDE_SKILL_DIR}/references/commit-conventions.md`
+- **Description**: Korean or English, imperative/noun form, no period, max 72 characters
+  - Good examples: `fix(notify): expire timed deadlines at the Seoul cutoff`, `feat(sec): CSRF 토큰과 로그인 제한 추가`
+- **`Task:` trailer is required.** A body is allowed (and encouraged for the "why" and verification)
 
 ## Commit Flow
 
 1. Inspect changes: `git status`, `git diff`
-2. Categorize into logical units (feature / bug fix / refactoring / etc.)
-3. Group files per unit
+2. If behavior changed, run `bash tools/run-tests.sh` (or `powershell tools/run-tests.ps1`) and confirm exit 0 before committing (`AGENTS.md` §반드시)
+3. Categorize into logical units (feature / bug fix / refactoring / etc.); each unit should pass the tests
 4. For each group:
-   - Stage only relevant files with `git add`
+   - Stage only the relevant files by path with `git add <path>...` — never a blanket `git add -A` / `git add .`
+   - Never stage `config.properties`, `local.bat`, `*.jar`, or anything containing API keys, passwords or personal data
    - Write a commit message following the rules above
-   - `git commit -m "message"`
+   - Commit with a message file or multiple `-m` flags so the `Task:` trailer is on its own paragraph
+   - Do not use `--no-verify`
 5. Verify with `git log --oneline -n <count>`
+6. Stop. Do not push.
