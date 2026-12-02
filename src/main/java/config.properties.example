@@ -17,3 +17,10 @@ jeb.apiKey=YOUR_API_KEY
 jeb.baseUrl=https://jeb.https.gsmsv.site/v1
 jeb.chatModel=flash-next
 jeb.ttsModel=supertonic
+
+# ---- AI 사용량 보고 (P4-C, 기본 꺼짐) ----
+# 켜면 대화·음성 사용량(건수·토큰·크레딧·초·시각만, 대화 내용 없음)을 60초마다 구인윤 POST /v1/ai-usage로 보내요.
+# 셋 다 있어야 켜져요. 환경 변수가 있으면 환경 변수가 우선해요. 토큰은 Git에 올리지 마세요.
+#JEBRIS_AI_USAGE_REPORT_ENABLED=true
+#CAREERON_API=https://<구인윤 백엔드 주소>/v1
+#JEBRIS_EXTENSION_TOKEN_AI_USAGE=<ai-usage:report 권한 토큰>

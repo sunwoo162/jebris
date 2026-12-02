@@ -96,7 +96,7 @@ public final class ExtensionTransport implements ExtensionRouter.Transport {
                 && port(backend) == port(endpoint) && ("/v1" + path).equals(endpoint.getRawPath());
     }
 
-    private static URI backendUri(String value) {
+    static URI backendUri(String value) {
         try {
             URI candidate = value == null ? null : URI.create(value);
             return candidate != null && safeHttps(candidate)
@@ -116,7 +116,7 @@ public final class ExtensionTransport implements ExtensionRouter.Transport {
         return uri.getPort() == -1 ? 443 : uri.getPort();
     }
 
-    private static CompletableFuture<Response> sendRequest(HttpRequest request) {
+    static CompletableFuture<Response> sendRequest(HttpRequest request) {
         return mapResponse(ClientHolder.CLIENT.sendAsync(request, ignored -> limitedBody()),
                 response -> new Response(response.statusCode(), response.body()));
     }
