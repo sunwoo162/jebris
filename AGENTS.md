@@ -27,17 +27,11 @@
 - `config.properties`, `local.bat`, API 키를 커밋하거나 출력하는 것 (`.claude/hooks/secret-guard.sh`가 막는다)
 - `sql/02_schema.sql` 재실행 (기존 테이블을 DROP한다)
 
-## 세션 분담 (D22, 2026-12-02 창업자 결정) — 세션 시작 시 반드시 확인
-여러 AI 세션이 동시에 일한다. 자기 영역 밖의 브랜치·worktree·문서 줄은 건드리지 않는다.
+## 세션 분담 (D24, 2026-12-02 창업자 결정 · D22 대체) — 세션 시작 시 반드시 확인
+**Codex가 모든 작업의 주 담당이자 조율자다.** Claude는 창업자가 명시한 단건 작업만 하고, 끝나면 결과를 PROGRESS에 남기고 빠진다.
 
-| 세션 | 맡는 영역 (feature-list ID) |
-|---|---|
-| Codex | 공고 준비·기획안·Discord: P2-H, P3-A~C, F-7, F-9, P1-F, X-1, X-9, X-10 |
-| Claude | AI: P4-A, P4-B, P4-C와 제브리스 AI 연결 |
-
-- 영역에 없는 새 작업은 착수 전에 창업자에게 어느 세션이 맡을지 묻는다.
-- 다른 세션의 브랜치를 rebase·커밋·수정하지 않는다. 문제를 발견하면 PROGRESS에 리뷰 메모로 남긴다.
-- `develop` 통합 직전에 최신 `develop`을 받아 다시 검증한다. 공유 파일(`JebService.java`, `ExtensionTransport.java` 등) 충돌은 나중에 통합하는 쪽이 해결한다.
-- 인수인계 문서(구인윤 저장소 `docs/program/HANDOVER.md`, `PROGRESS.md`, `feature-list.json`)는 자기 영역의 줄·항목만 고친다. 커밋 전에 `git status`로 다른 세션의 미커밋 수정이 없는지 확인한다.
-- GitHub push는 한 세션만 한다. 담당: **미정 (창업자 결정 대기)** — 정해지기 전에는 어느 세션도 push하지 않는다.
-- 분담이 바뀌면 이 절과 구인윤 저장소 `docs/program/HANDOVER.md` §2 D22를 함께 고친다.
+- Codex: feature-list의 모든 todo·in_progress 작업 (P4-A·P4-B·P4-C 후속 포함), 재검증·통합, 인수인계 문서 갱신, GitHub push. push·통합·risk 작업은 기존대로 창업자 승인 필요.
+- Claude: 창업자가 지정한 작업 1건. 다른 브랜치·worktree는 건드리지 않는다.
+- 이어받을 상태는 구인윤 저장소 `docs/program/HANDOVER.md` §4.1 표에 있다. P4-A는 브랜치 `feat/P4-A-aihub-adapter` `f6584e8`에서 조율자 재검증까지 끝났고 risk:ai-call 통합 확인만 남았다.
+- `develop` 통합 직전에 최신 `develop`을 받아 다시 검증한다. 커밋 전 `git status`로 다른 세션의 미커밋 수정이 없는지 확인한다.
+- 분담이 바뀌면 이 절과 HANDOVER §2를 함께 고친다.
