@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 
 import jebris.dto.Notification;
+import jebris.dto.NotificationSnapshot;
+import jebris.extension.PreparationClient;
 
 /**
  * Servlet-free presentation rules for the inbox screen and its JSON API (P2-C2).
@@ -75,7 +77,28 @@ public final class InboxView {
         return value.length() > 10 ? text + " " + value.substring(11) : text;
     }
 
+    public static Map<String, Object> preparation(Notification n, Map<String, NotificationSnapshot> snapshots) {
+        String kind = kindClass(n.getKind());
+        String id = n.getOpportunityId();
+        NotificationSnapshot latest = id == null ? null : snapshots.get(id);
+        if (latest == null || latest.getMemberId() != n.getMemberId() || !id.equals(latest.getOpportunityId())
+                || !"OPEN".equals(latest.getState()) || latest.getRevision() < n.getOpportunityRevision()) {
+            return Map.of();
+        }
+        long revision = latest.getRevision();
+        if (("NEW_MATCH".equals(kind) || "DEADLINE_CHANGED".equals(kind)
+                || "DEADLINE_APPROACHING".equals(kind) || "RECONFIRMED".equals(kind))
+                && PreparationClient.validOpportunity(id, revision)) {
+            return Map.of("opportunityId", id, "revision", revision);
+        }
+        return Map.of();
+    }
+
     public static Map<String, Object> item(Notification n) {
+        return item(n, Map.of());
+    }
+
+    private static Map<String, Object> item(Notification n, Map<String, NotificationSnapshot> snapshots) {
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("id", n.getNotificationId());
         item.put("kind", kindClass(n.getKind()));
@@ -86,13 +109,19 @@ public final class InboxView {
         item.put("deadline", deadline(n.getDeadlineAt()));
         item.put("createdAt", created(n));
         item.put("read", n.isRead());
+        var preparation = preparation(n, snapshots);
+        if (!preparation.isEmpty()) item.put("preparation", preparation);
         return item;
     }
 
     public static List<Map<String, Object>> items(List<Notification> rows) {
+        return items(rows, Map.of());
+    }
+
+    public static List<Map<String, Object>> items(List<Notification> rows, Map<String, NotificationSnapshot> snapshots) {
         List<Map<String, Object>> items = new ArrayList<>(rows.size());
         for (Notification n : rows) {
-            items.add(item(n));
+            items.add(item(n, snapshots));
         }
         return items;
     }

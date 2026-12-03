@@ -181,6 +181,21 @@ public final class OpportunityInbox {
         return rows.stream().filter(row -> row.getMemberId() == memberId).toList();
     }
 
+    /** Missing or inaccessible snapshots hide actions without losing the notification list. */
+    public Map<String, NotificationSnapshot> preparationSnapshots(long memberId) {
+        requireMember(memberId);
+        var byOpportunity = new HashMap<String, NotificationSnapshot>();
+        try {
+            for (NotificationSnapshot snapshot : dao.findSnapshots(memberId)) {
+                if (snapshot.getMemberId() == memberId) byOpportunity.put(snapshot.getOpportunityId(), snapshot);
+            }
+        } catch (SQLException e) {
+            System.getLogger(OpportunityInbox.class.getName()).log(System.Logger.Level.WARNING,
+                    "Unable to load preparation snapshots");
+        }
+        return byOpportunity;
+    }
+
     public int unreadCount(long memberId) throws SQLException {
         requireMember(memberId);
         return dao.countUnread(memberId);

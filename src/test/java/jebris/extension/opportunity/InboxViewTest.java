@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import jebris.dto.Notification;
+import jebris.dto.NotificationSnapshot;
 import jebris.extension.opportunity.InboxSyncScheduler.State;
 import jebris.extension.opportunity.InboxSyncScheduler.Status;
 
@@ -49,6 +50,26 @@ public class InboxViewTest {
         check(n.getMessage().equals(item.get("message")), "raw text: escaping happens at render (H.e / textContent)");
         n.setReadAt(LocalDateTime.now());
         check(Boolean.TRUE.equals(InboxView.items(List.of(n)).get(0).get("read")), "read flag");
+
+        n.setOpportunityId("OPP-synthetic");
+        n.setOpportunityRevision(4);
+        check(InboxView.preparation(n, Map.of()).isEmpty(), "missing current source cannot be prepared");
+        NotificationSnapshot latest = new NotificationSnapshot();
+        latest.setOpportunityId("OPP-synthetic");
+        latest.setMemberId(3);
+        latest.setRevision(5);
+        latest.setState("OPEN");
+        var snapshots = Map.of(latest.getOpportunityId(), latest);
+        check(InboxView.items(List.of(n), snapshots).get(0).get("preparation")
+                        .equals(Map.of("opportunityId", "OPP-synthetic", "revision", 5L)),
+                "a historical notice still uses the latest open revision");
+        latest.setState("CANCELLED");
+        check(InboxView.preparation(n, snapshots).isEmpty(), "a newer cancellation hides the old notice action");
+        latest.setState("NEEDS_REVIEW");
+        check(InboxView.preparation(n, snapshots).isEmpty(), "unverified current notices do not offer preparation");
+        latest.setState("OPEN");
+        latest.setMemberId(99);
+        check(InboxView.preparation(n, snapshots).isEmpty(), "a different member's snapshot is not used");
 
         Instant t = Instant.parse("2026-12-02T00:00:00Z");
         check("disabled".equals(InboxView.sync(new State(Status.AVAILABLE, t, t), false).get("state")),

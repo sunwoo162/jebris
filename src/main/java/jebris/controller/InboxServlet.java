@@ -42,6 +42,7 @@ public class InboxServlet extends HttpServlet {
         try {
             req.setAttribute("notifications", runtime.inbox().list(memberId, unreadOnly, InboxView.PAGE_SIZE));
             req.setAttribute("unreadCount", runtime.inbox().unreadCount(memberId));
+            req.setAttribute("preparationSnapshots", runtime.inbox().preparationSnapshots(memberId));
         } catch (SQLException e) {
             e.printStackTrace();
             req.setAttribute("notifications", Collections.emptyList());

@@ -1,5 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="jebris.util.H, jebris.dto.Notification, jebris.extension.opportunity.InboxView, java.util.List, java.util.Map" %>
+<%@ page import="jebris.util.H, jebris.dto.Notification, jebris.dto.NotificationSnapshot, jebris.extension.opportunity.InboxView, java.util.List, java.util.Map" %>
 <%
     String ctx = request.getContextPath();
     String pageTitle = "알림함";
@@ -8,6 +8,10 @@
     List<Notification> notifications = (List<Notification>) request.getAttribute("notifications");
     @SuppressWarnings("unchecked")
     Map<String, Object> sync = (Map<String, Object>) request.getAttribute("sync");
+    @SuppressWarnings("unchecked")
+    Map<String, NotificationSnapshot> preparationSnapshots =
+            (Map<String, NotificationSnapshot>) request.getAttribute("preparationSnapshots");
+    if (preparationSnapshots == null) preparationSnapshots = Map.of();
     Object unreadAttr = request.getAttribute("unreadCount");
     int unreadCount = unreadAttr instanceof Integer ? (Integer) unreadAttr : 0;
     boolean unreadOnly = Boolean.TRUE.equals(request.getAttribute("unreadOnly"));
@@ -26,7 +30,8 @@
     .inbox-tabs a { padding: 6px 14px; border-radius: 10px; color: var(--muted); text-decoration: none; border: 1px solid var(--line); }
     .inbox-tabs a.active { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
     .inbox-sync { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
-    .inbox-sync:empty { display: none; }
+    .inbox-sync:empty:not([role="status"]) { display: none; }
+    .inbox-sync[role="status"]:empty { margin: 0; }
     .inbox-sync[data-state="unavailable"] { color: var(--warn); }
     .inbox-item.unread { border-color: var(--line-2); }
     .inbox-item:not(.unread) { opacity: 0.72; }
@@ -45,7 +50,7 @@
 <%@ include file="/WEB-INF/views/common/nav.jspf" %>
 
 <main class="page page-narrow" id="inboxPage" data-api="<%= H.e(ctx) %>/api/inbox"
-      data-filter="<%= filterValue %>" data-running="<%= syncRunning %>">
+      data-preparation-api="<%= H.e(ctx) %>/api/preparation" data-filter="<%= filterValue %>" data-running="<%= syncRunning %>">
     <div class="page-head">
         <div>
             <p class="eyebrow">INBOX</p>
@@ -66,6 +71,8 @@
 
     <p class="inbox-sync" id="inboxSync" data-state="<%= H.e(syncState) %>" aria-live="polite"><%= H.e(syncMessage) %></p>
 
+    <p class="inbox-sync" id="inboxPreparationStatus" role="status"></p>
+
     <nav class="inbox-tabs" aria-label="알림 필터">
         <a href="<%= ctx %>/inbox" class="<%= unreadOnly ? "" : "active" %>"<%= unreadOnly ? "" : " aria-current=\"page\"" %>>전체</a>
         <a href="<%= ctx %>/inbox?filter=unread" class="<%= unreadOnly ? "active" : "" %>"<%= unreadOnly ? " aria-current=\"page\"" : "" %>>읽지 않음</a>
@@ -79,7 +86,8 @@
     <ul class="history-list" id="inboxList" aria-live="polite">
         <% if (notifications != null) { for (Notification n : notifications) {
                boolean read = n.isRead();
-               String deadline = InboxView.deadline(n.getDeadlineAt()); %>
+               String deadline = InboxView.deadline(n.getDeadlineAt());
+               Map<String, Object> preparation = InboxView.preparation(n, preparationSnapshots); %>
             <li class="panel history-item inbox-item<%= read ? "" : " unread" %>" data-id="<%= n.getNotificationId() %>"<%= !read && InboxView.important(n.getKind()) ? " role=\"alert\"" : "" %>>
                 <div class="h-head">
                     <span class="badge inbox-kind-<%= H.e(InboxView.kindClass(n.getKind())) %>"><%= H.e(InboxView.kindLabel(n.getKind())) %></span>
@@ -93,6 +101,11 @@
                             <input type="hidden" name="filter" value="<%= filterValue %>">
                             <button type="submit" class="btn btn-ghost btn-sm">읽음</button>
                         </form>
+                    <% } %>
+                    <% if (!preparation.isEmpty()) { %>
+                        <button type="button" class="btn btn-ghost btn-sm inbox-prepare" hidden
+                                data-opportunity="<%= H.e((String) preparation.get("opportunityId")) %>"
+                                data-revision="<%= H.e(String.valueOf(preparation.get("revision"))) %>">준비 요청</button>
                     <% } %>
                 </div>
                 <p class="inbox-message"><%= H.e(n.getMessage()) %></p>

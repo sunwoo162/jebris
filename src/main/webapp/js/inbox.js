@@ -75,6 +75,45 @@
         var readAllForm = document.getElementById('inboxReadAllForm');
         var syncEl = document.getElementById('inboxSync');
 
+        var preparationApi = page.getAttribute('data-preparation-api');
+        var preparationStatus = document.getElementById('inboxPreparationStatus');
+        var preparationStates = new Map();
+
+        function preparationKey(button) {
+            return JSON.stringify([button.dataset.opportunity, button.dataset.revision]);
+        }
+
+        function updatePreparationButtons() {
+            list.querySelectorAll('.inbox-prepare').forEach(function (button) {
+                var state = preparationStates.get(preparationKey(button));
+                button.hidden = !preparationApi;
+                button.disabled = Boolean(state);
+                button.textContent = state === 'ready' ? '준비 요청 완료' : state === 'pending' ? '요청 중…' : '준비 요청';
+            });
+        }
+
+        list.addEventListener('click', function (event) {
+            var button = event.target.closest ? event.target.closest('.inbox-prepare') : null;
+            if (!button || !preparationApi) return;
+            var key = preparationKey(button);
+            if (preparationStates.has(key)) return;
+            preparationStates.set(key, 'pending');
+            updatePreparationButtons();
+            if (preparationStatus) preparationStatus.textContent = '기획안 준비를 요청하고 있어요.';
+            postAction(preparationApi, { opportunityId: button.dataset.opportunity, revision: button.dataset.revision })
+                .then(function (body) {
+                    if (body.state !== 'proposal_ready') throw new Error('준비 상태를 확인하지 못했어요.');
+                    preparationStates.set(key, 'ready');
+                    if (preparationStatus) preparationStatus.textContent = '준비 요청을 완료했어요.';
+                })
+                .catch(function (err) {
+                    preparationStates.delete(key);
+                    if (preparationStatus) preparationStatus.textContent = err.message;
+                })
+                .finally(updatePreparationButtons);
+        });
+        updatePreparationButtons();
+
         function setCount(count) {
             var n = Number(count) || 0;
             if (countEl) countEl.textContent = String(n);
@@ -154,6 +193,13 @@
                 btn.type = 'button';
                 head.appendChild(btn);
             }
+            if (item.preparation) {
+                var prepare = el('button', 'btn btn-ghost btn-sm inbox-prepare', '준비 요청');
+                prepare.type = 'button';
+                prepare.dataset.opportunity = item.preparation.opportunityId;
+                prepare.dataset.revision = String(item.preparation.revision);
+                head.appendChild(prepare);
+            }
             li.appendChild(head);
             li.appendChild(el('p', 'inbox-message', item.message));
             if (item.deadline) li.appendChild(el('p', 'inbox-deadline', '마감 ' + item.deadline));
@@ -172,6 +218,7 @@
                 getJson(api + (unreadOnly ? '?filter=unread' : '')).then(function (body) {
                     list.textContent = '';
                     (body.items || []).forEach(function (item) { list.appendChild(renderItem(item)); });
+                    updatePreparationButtons();
                     refreshEmpty();
                     setCount(body.unreadCount);
                     showSync(body.sync);

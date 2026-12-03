@@ -41,7 +41,8 @@ public class InboxApiServlet extends HttpServlet {
             body.put("unreadCount", runtime.inbox().unreadCount(memberId));
             if (!"count".equals(Web.param(req, "view"))) {
                 boolean unreadOnly = InboxView.unreadOnly(Web.param(req, "filter"));
-                body.put("items", InboxView.items(runtime.inbox().list(memberId, unreadOnly, InboxView.PAGE_SIZE)));
+                body.put("items", InboxView.items(runtime.inbox().list(memberId, unreadOnly, InboxView.PAGE_SIZE),
+                        runtime.inbox().preparationSnapshots(memberId)));
                 body.put("sync", InboxView.sync(runtime.scheduler().state(memberId), runtime.backendEnabled()));
             }
             Web.json(resp, 200, body);

@@ -25,6 +25,7 @@ public final class InboxSourceTest {
         scriptSendsTokenAndAvoidsHtmlInjection();
         servletsUseSessionMemberOnly();
         navShowsInboxAndBadge();
+        inboxPreparationUsesTheCurrentSession();
         loginStartsSyncWithoutBlocking();
         System.out.println("InboxSourceTest passed");
     }
@@ -75,6 +76,18 @@ public final class InboxSourceTest {
         check(api.contains("@WebServlet(\"/api/inbox\")"), "API sits under /api/* (LoginFilter, CSRF JSON errors)");
         String page = read(JAVA.resolve("controller/InboxServlet.java"));
         check(page.contains("scheduler().request(memberId)"), "opening the inbox requests a throttled sync");
+    }
+
+    private static void inboxPreparationUsesTheCurrentSession() throws IOException {
+        String jsp = read(WEBAPP.resolve("WEB-INF/views/inbox.jsp"));
+        check(jsp.contains("/api/preparation") && jsp.contains("InboxView.preparation(n, preparationSnapshots)"), "inbox uses server-generated prepare metadata");
+        check(jsp.contains("id=\"inboxPreparationStatus\" role=\"status\""), "accessible preparation status");
+        String js = read(WEBAPP.resolve("js/inbox.js"));
+        check(js.contains("postAction(preparationApi, { opportunityId:") && !js.contains("userRef"),
+                "preparation uses shared CSRF POST and sends only opportunity data");
+        String servlet = read(JAVA.resolve("controller/PreparationApiServlet.java"));
+        check(servlet.contains("Web.member(req)") && servlet.contains("preparation.submit(memberId, opportunityId, revision)"),
+                "server derives owner and request id");
     }
 
     private static void navShowsInboxAndBadge() throws IOException {
