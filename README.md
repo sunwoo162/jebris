@@ -113,6 +113,12 @@ sql/               01_create_user.sql, 02_schema.sql
 | `POST /api/chat` | 질문 → 답변 JSON (+ base64 mp3) |
 | `GET /api/today` | 7일 안의 일정 JSON |
 
+## 기기 알림 구독
+
+알림함의 Web Push 구독은 기본 비활성입니다. 이 기능의 합성 검증은 브라우저 대역과 메모리 저장소를 사용하는 `node src/test/js/inbox-push.cjs` 및 `tools/run-tests.sh`로 실행합니다.
+
+별도 승인된 격리 Tomcat·Oracle 환경에서 구독을 확인할 경우 `sql/05_push_subscriptions.sql`이 필요합니다. 구독 UI는 `push.enrollmentEnabled=true`와 `push.publicKey`가 설정된 경우에만 활성화됩니다. 공개 키를 바꾼 경우 알림함에서 기존 구독을 해제한 뒤 다시 연결합니다. 이 설정은 알림 발송을 활성화하지 않습니다.
+
 ## 문제 해결
 
 | 증상 | 확인할 것 |

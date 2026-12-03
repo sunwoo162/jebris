@@ -28,6 +28,7 @@
 <script src="<%= H.e(ctx) %>/js/gestures.js" defer></script>
 <script src="<%= H.e(ctx) %>/js/comparison-input.js" defer></script>
 <script src="<%= H.e(ctx) %>/js/inbox-preparation.js" defer></script>
+<script src="<%= H.e(ctx) %>/js/inbox-push.js" defer></script>
 <script src="<%= H.e(ctx) %>/js/vision.js" type="module"></script>
 <style>
     .inbox-comparison { padding: 16px; margin-bottom: 14px; }
@@ -88,6 +89,13 @@
     <p class="inbox-sync" id="inboxSync" data-state="<%= H.e(syncState) %>" aria-live="polite"><%= H.e(syncMessage) %></p>
 
     <p class="inbox-sync" id="inboxPreparationStatus" role="status"></p>
+
+    <section id="inboxPush" data-api="<%= H.e(ctx) %>/api/inbox/push"
+             data-worker="<%= H.e(ctx) %>/sw.js" aria-label="기기 알림" hidden>
+        <button type="button" id="inboxPushConnect" class="btn btn-ghost btn-sm" disabled>이 기기 알림 연결</button>
+        <button type="button" id="inboxPushDisconnect" class="btn btn-ghost btn-sm" disabled>이 기기 알림 해제</button>
+        <p id="inboxPushStatus" role="status"></p>
+    </section>
 
     <section class="panel inbox-comparison" id="inboxComparison" aria-labelledby="inboxComparisonTitle" hidden>
         <h2 id="inboxComparisonTitle" tabindex="-1">기획안 비교</h2>
