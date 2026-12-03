@@ -30,6 +30,7 @@ public final class InboxSourceTest {
         System.out.println("InboxSourceTest passed; " + GestureCommandsTest.runNode(null, "src/test/js/inbox-preparation.cjs"));
         System.out.println(GestureCommandsTest.runNode(null, "src/test/js/inbox-push.cjs"));
         System.out.println(GestureCommandsTest.runNode(null, "src/test/js/poster-links.cjs"));
+        System.out.println(GestureCommandsTest.runNode(null, "src/test/js/school-recheck.cjs"));
     }
 
     private static void jspPostsCarryTokenAndEscapeOutput() throws IOException {

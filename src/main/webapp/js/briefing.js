@@ -20,6 +20,9 @@
     var play = document.getElementById('briefingPlay');
     var audio = null;
     var busy = false;
+    var recheck = null;
+    var immediateSeen = new Set();
+    window.addEventListener('pagehide', function () { clearTimeout(recheck); });
 
     function toast(msg, type) {
         if (window.jebrisToast) window.jebrisToast(msg, type);
@@ -34,10 +37,23 @@
     }
 
     function render(body) {
+        if (Array.isArray(body.immediate)) body.immediate.forEach(function (item) {
+            if (!item || !Number.isSafeInteger(item.id) || immediateSeen.has(item.id)) return;
+            immediateSeen.add(item.id);
+            var alert = document.createElement('p');
+            alert.setAttribute('role', 'status');
+            alert.textContent = [item.label, item.title, item.message, item.deadline].filter(Boolean).join(' · ');
+            card.appendChild(alert);
+        });
         var b = body.briefing;
         if (summary) summary.textContent = b ? b.summary : (body.waiting || '');
         setPlayable(!!body.canSpeak);
         setNote(b && !body.canSpeak ? body.speakBlocked : '');
+        clearTimeout(recheck);
+        var next = Date.parse(body.nextCheckAt);
+        if (Number.isFinite(next)) {
+            recheck = setTimeout(load, Math.max(1000, Math.min(2147483647, next - Date.now())));
+        }
     }
 
     function load() {

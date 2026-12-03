@@ -70,6 +70,7 @@ public class BriefingServiceTest {
     }
 
     public static void main(String[] args) throws Exception {
+        examDaysHoldRoutineOnly();
         quietHoursHoldImportantUntilMorning();
         routineNoticesAreBundledOncePerDay();
         importantNoticesAreSeparate();
@@ -84,6 +85,34 @@ public class BriefingServiceTest {
         statusForUi();
         rejectsInvalidMember();
         System.out.println("BriefingServiceTest passed");
+    }
+
+    private static void examDaysHoldRoutineOnly() throws Exception {
+        Fixture f = new Fixture("2026-12-02T12:00");
+        f.notifications.add(A, "ROUTINE", "NEW_MATCH", "2026-12-20", null);
+        f.notifications.add(A, "URGENT", "DEADLINE_APPROACHING", "2026-12-02", null);
+        BriefingService service = new BriefingService(f.notifications, f.interests, f.clock,
+                (member, day) -> member == A && day.equals(LocalDate.of(2026, 12, 2)));
+        Dispatch exam = service.dispatch(A);
+        check(exam.briefing() == null, "exam day holds routine briefing");
+        expect(1, exam.immediate().size(), "urgent deadline still delivered");
+        check(exam.nextCheckAt().isAfter(f.clock.instant()), "exam policy must not schedule a busy loop");
+        f.at("2026-12-03T12:00");
+        expect(1, service.dispatch(A).briefing().items().size(), "held routine resumes once after exam");
+        Fixture quiet = new Fixture("2026-12-02T07:00");
+        quiet.settings(A, settings -> {
+            settings.setQuietOn(true);
+            settings.setQuietEndMinute(8 * 60);
+        });
+        quiet.notifications.add(A, "ROUTINE", "NEW_MATCH", "2026-12-20", null);
+        quiet.notifications.add(A, "IMPORTANT", "NEEDS_REVIEW", null, null);
+        BriefingService quietService = new BriefingService(quiet.notifications, quiet.interests, quiet.clock, (member, day) -> true);
+        expect(kst("2026-12-02T07:01"), quietService.dispatch(A).nextCheckAt(), "exam recheck never delays a quiet-hour alert");
+        Fixture off = new Fixture("2026-12-02T12:00");
+        off.settings(A, settings -> settings.setBriefingOn(false));
+        off.notifications.add(A, "ROUTINE", "NEW_MATCH", "2026-12-20", null);
+        Dispatch disabled = new BriefingService(off.notifications, off.interests, off.clock, (member, day) -> true).dispatch(A);
+        expect(1, disabled.inboxOnly(), "disabled briefing retains inbox-only handling on exam day");
     }
 
     /** REQ-NOTI-012: 22:00~07:00, event at 23:00 → nothing pushed at 23:00, delivered after 07:00. */

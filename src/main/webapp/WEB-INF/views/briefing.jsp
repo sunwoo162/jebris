@@ -55,7 +55,7 @@
     <% } %>
 
     <section class="panel card-section" id="briefingCard" data-api="<%= H.e(ctx) %>/api/briefing"
-             data-can-speak="<%= canSpeak %>" aria-labelledby="briefingHeading">
+             data-can-speak="<%= canSpeak %>" data-load="1" aria-labelledby="briefingHeading">
         <h2 id="briefingHeading">오늘 브리핑<%= H.e(headingDate) %></h2>
         <% if (quietNow) { %>
             <p class="briefing-quiet">지금은 조용한 시간이에요<%= H.e(quietUntil) %>. 소리를 내지 않아요.</p>

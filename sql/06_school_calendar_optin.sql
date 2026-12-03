@@ -1,0 +1,10 @@
+-- F-8. 운영 적용은 별도 승인 후 수행한다.
+WHENEVER SQLERROR EXIT FAILURE
+CREATE TABLE SCHOOL_CALENDAR_OPTIN (
+    member_id NUMBER NOT NULL PRIMARY KEY,
+    office_code VARCHAR2(3) NOT NULL,
+    school_code VARCHAR2(7) NOT NULL,
+    grade NUMBER(1) NOT NULL CHECK (grade BETWEEN 1 AND 6),
+    CONSTRAINT fk_school_calendar_member FOREIGN KEY (member_id) REFERENCES MEMBER(member_id) ON DELETE CASCADE
+);
+EXIT

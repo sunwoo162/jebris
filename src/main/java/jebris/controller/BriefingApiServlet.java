@@ -47,8 +47,10 @@ public class BriefingApiServlet extends HttpServlet {
         long memberId = member.getMemberId();
         try {
             BriefingService.Today today = briefings.today(memberId);
-            Web.json(resp, 200, BriefingView.json(today.briefing(), today.status(), today.settings(),
-                    today.immediate(), briefings.now()));
+            Map<String, Object> body = new java.util.LinkedHashMap<>(BriefingView.json(today.briefing(),
+                    today.status(), today.settings(), today.immediate(), briefings.now()));
+            body.put("nextCheckAt", today.nextCheckAt() == null ? null : today.nextCheckAt().toString());
+            Web.json(resp, 200, body);
         } catch (SQLException e) {
             e.printStackTrace();
             Web.json(resp, 500, Map.of("ok", false, "error", "브리핑을 불러오지 못했어요."));

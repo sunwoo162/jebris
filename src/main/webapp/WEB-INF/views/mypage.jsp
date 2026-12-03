@@ -94,6 +94,20 @@
             <button type="submit" class="btn btn-danger">탈퇴하기</button>
         </form>
     </section>
+    <section class="panel card-section">
+        <h2>학사일정 연결</h2>
+        <p>직접 켜면 학교 코드와 학년을 제브리스에 저장해요. 끄면 저장된 학교 정보를 지워요.</p>
+        <form id="schoolCalendarForm" action="<%= H.e(ctx) %>/api/school-calendar" method="post">
+            <input type="hidden" name="_csrf" value="<%= H.e(csrfToken) %>">
+            <label>교육청 코드 <input name="office" pattern="[A-Z][0-9]{2}" maxlength="3"></label>
+            <label>학교 코드 <input name="school" pattern="[0-9]{7}" maxlength="7"></label>
+            <label>학년 <input name="grade" type="number" min="1" max="6"></label>
+            <button type="submit" name="action" value="enable">학사일정 연결 켜기</button>
+            <button type="submit" name="action" value="disable" formnovalidate>연결 끄고 학교 정보 삭제</button>
+        </form>
+        <p id="schoolCalendarStatus" role="status"></p>
+    </section>
 </main>
+<script src="<%= H.e(ctx) %>/js/school-calendar.js" defer></script>
 </body>
 </html>

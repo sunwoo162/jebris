@@ -43,11 +43,18 @@ public final class BriefingService {
     private final NotificationDAO notifications;
     private final InterestDAO interests;
     private final Clock clock;
+    private final java.util.function.BiPredicate<Long, LocalDate> examPolicy;
 
     public BriefingService(NotificationDAO notifications, InterestDAO interests, Clock clock) {
+        this(notifications, interests, clock, SchoolExamPolicy::pause);
+    }
+
+    BriefingService(NotificationDAO notifications, InterestDAO interests, Clock clock,
+            java.util.function.BiPredicate<Long, LocalDate> examPolicy) {
         this.notifications = Objects.requireNonNull(notifications);
         this.interests = Objects.requireNonNull(interests);
         this.clock = Objects.requireNonNull(clock);
+        this.examPolicy = Objects.requireNonNull(examPolicy);
     }
 
     /** 바로 보낼 알림 하나. voice는 회원이 음성을 켰고 조용한 시간이 아닐 때만 true */
@@ -73,12 +80,14 @@ public final class BriefingService {
         LocalDate today = now.atZone(BriefingPolicy.KST).toLocalDate();
         InterestSettings settings = settings(memberId);
         boolean quiet = BriefingPolicy.inQuietHours(settings, now);
+        boolean exams = examPolicy.test(memberId, today);
 
         List<Notification> pending = pending(memberId);
         Map<String, Interest> interestCache = new HashMap<>();
         List<Delivery> immediate = new ArrayList<>();
         List<Notification> routine = new ArrayList<>();
         int held = 0;
+        int examHeld = 0;
         int inboxOnly = 0;
         for (Notification n : pending) {
             Priority priority = BriefingPolicy.priority(n, now);
@@ -88,7 +97,10 @@ public final class BriefingService {
             }
             switch (priority) {
                 case ROUTINE -> {
-                    if (settings.isBriefingOn()) {
+                    if (exams && settings.isBriefingOn()) {
+                        held++;
+                        examHeld++;
+                    } else if (settings.isBriefingOn()) {
                         routine.add(n);
                     } else if (interests.claimDelivery(memberId, n.getNotificationId(), DeliveryMode.INBOX, null)) {
                         inboxOnly++; // REQ-JEB-016: 브리핑을 끄면 묶음 알림 0회, 알림함에만 둔다
@@ -109,7 +121,7 @@ public final class BriefingService {
         Briefing briefing = null;
         boolean todayDone = interests.briefingExists(memberId, today);
         ZonedDateTime briefingAt = BriefingPolicy.briefingAt(settings, today);
-        if (!todayDone && !quiet && briefingAt != null && !now.isBefore(briefingAt.toInstant())
+        if (!todayDone && !quiet && !exams && briefingAt != null && !now.isBefore(briefingAt.toInstant())
                 && interests.insertBriefingIfAbsent(memberId, today, routine.size())) {
             List<Notification> items = new ArrayList<>();
             for (Notification n : routine) {
@@ -123,9 +135,11 @@ public final class BriefingService {
 
         Instant next = null;
         if (held > 0) {
-            next = BriefingPolicy.quietEndsAt(settings, now);
+            if (held > examHeld) next = BriefingPolicy.quietEndsAt(settings, now);
+            Instant examCheck = now.plusSeconds(60);
+            if (examHeld > 0 && (next == null || examCheck.isBefore(next))) next = examCheck;
         }
-        ZonedDateTime nextBriefing = BriefingPolicy.nextBriefingAt(settings, now, todayDone);
+        ZonedDateTime nextBriefing = BriefingPolicy.nextBriefingAt(settings, now, todayDone || exams);
         if (nextBriefing != null && (next == null || nextBriefing.toInstant().isBefore(next))) {
             next = nextBriefing.toInstant();
         }
@@ -150,14 +164,16 @@ public final class BriefingService {
         InterestService.requireMember(memberId);
         Instant now = clock.instant();
         InterestSettings settings = settings(memberId);
-        boolean todayDone = interests.briefingExists(memberId, now.atZone(BriefingPolicy.KST).toLocalDate());
-        ZonedDateTime next = BriefingPolicy.nextBriefingAt(settings, now, todayDone);
+        LocalDate day = now.atZone(BriefingPolicy.KST).toLocalDate();
+        boolean todayDone = interests.briefingExists(memberId, day);
+        ZonedDateTime next = BriefingPolicy.nextBriefingAt(settings, now, todayDone || examPolicy.test(memberId, day));
         return new Status(BriefingPolicy.inQuietHours(settings, now), BriefingPolicy.quietEndsAt(settings, now),
                 next == null ? null : next.toInstant(), todayDone);
     }
 
     /** 화면 한 번에 필요한 것 (F-17). immediate는 이번 호출에서 바로 알림으로 정해진 것 */
-    public record Today(Briefing briefing, Status status, InterestSettings settings, List<Delivery> immediate) {}
+    public record Today(Briefing briefing, Status status, InterestSettings settings, List<Delivery> immediate,
+                        Instant nextCheckAt) {}
 
     /**
      * 화면을 열거나 /api/briefing을 부를 때 쓴다 (F-17). 먼저 {@link #dispatch}로 때가 된 브리핑·알림을
@@ -166,7 +182,7 @@ public final class BriefingService {
      */
     public Today today(long memberId) throws SQLException {
         Dispatch dispatch = dispatch(memberId);
-        return new Today(todayBriefing(memberId), status(memberId), settings(memberId), dispatch.immediate());
+        return new Today(todayBriefing(memberId), status(memberId), settings(memberId), dispatch.immediate(), dispatch.nextCheckAt());
     }
 
     /** 저장된 설정, 없으면 기본값 */
