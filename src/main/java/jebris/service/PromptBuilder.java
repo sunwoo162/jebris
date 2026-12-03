@@ -19,6 +19,7 @@ import jebris.dto.Schedule;
  * 개인정보 최소화 원칙 (P2-F):
  * - 회원 실명은 보내지 않는다. 모델은 {@link #NAME_TOKEN}으로 호칭하고, 서버가 답변에서 실명으로 바꾼다.
  * - 일정 목록은 사용자 발화가 일정 관련일 때만 보낸다 ({@link #isScheduleRelated}).
+ * - 일정 무관 요청에는 과거 질문이 일정 관련인 대화 턴을 보내지 않는다.
  * - 일정 메모는 보내지 않는다 ({@link #INCLUDE_SCHEDULE_MEMO}).
  * AI Hub의 데이터 보관·학습 정책이 확인되지 않았기 때문이다.
  */
@@ -110,6 +111,7 @@ public final class PromptBuilder {
     /**
      * flash-next로 보낼 메시지 전체를 만든다.
      * schedules는 일정 관련 발화일 때만 프롬프트에 들어간다. 호출자가 실수로 넘겨도 여기서 한 번 더 거른다.
+     * 일정 무관 발화는 과거 질문도 같은 규칙으로 분류해 일정 관련 질문과 답변을 함께 제외한다.
      * memberName은 보내지 않고, 이전 답변에 들어간 실명을 자리표시자로 되돌리는 데만 쓴다.
      */
     public static List<Map<String, Object>> buildMessages(String memberName, LocalDateTime now, String text,
@@ -119,6 +121,9 @@ public final class PromptBuilder {
         messages.add(message("system", systemPrompt(now, included, INCLUDE_SCHEDULE_MEMO)));
         if (history != null) {
             for (ChatLog c : history) {
+                if (included == null && isScheduleRelated(c.getQuestion())) {
+                    continue;
+                }
                 messages.add(message("user", maskName(c.getQuestion(), memberName)));
                 messages.add(message("assistant", maskName(c.getAnswer(), memberName)));
             }

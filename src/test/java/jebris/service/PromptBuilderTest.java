@@ -23,6 +23,7 @@ public final class PromptBuilderTest {
         scheduleAddStillGetsInstructions();
         memoFlagIsOffAndGatesMemo();
         historyNameIsMasked();
+        unrelatedFollowUpKeepsOrdinaryContext();
         placeholderSubstitution();
         System.out.println("PromptBuilderTest passed");
     }
@@ -92,6 +93,7 @@ public final class PromptBuilderTest {
 
     private static void historyNameIsMasked() {
         ChatLog log = new ChatLog();
+        log.setIntent("chat");
         log.setQuestion("안녕");
         log.setAnswer("안녕하세요, " + NAME + "님. 무엇을 도와드릴까요?");
         List<Map<String, Object>> msgs = PromptBuilder.buildMessages(NAME, NOW, "고마워", List.of(log), schedules());
@@ -102,6 +104,38 @@ public final class PromptBuilderTest {
                 "history: name should become placeholder");
         // 한 글자 이름은 '이름+님'만 가린다.
         check(("{{NAME}}님, 윤기 나는 구두").equals(PromptBuilder.maskName("윤님, 윤기 나는 구두", "윤")), "mask 1-char exact");
+    }
+
+    private static void unrelatedFollowUpKeepsOrdinaryContext() {
+        ChatLog first = historyTurn(null, "고양이는 왜 자주 자?", "활동에 필요한 에너지를 아껴요.");
+        ChatLog schedule = historyTurn("query_schedule", "오늘 일정 알려줘", "합성 이전 제목 A");
+        ChatLog labeledChat = historyTurn("chat", "내일 일정도 알려줘", "합성 이전 제목 B");
+        ChatLog last = historyTurn("chat", "그럼 잠과 사냥이 관련 있어?", "쉴 때 힘을 비축해요.");
+        List<ChatLog> history = List.of(first, schedule, labeledChat, last);
+        String followUp = "그거 다시 설명해줘";
+
+        List<Map<String, Object>> messages = PromptBuilder.buildMessages(NAME, NOW, followUp, history, schedules());
+        check(messages.subList(1, messages.size()).equals(List.of(
+                Map.of("role", "user", "content", first.getQuestion()),
+                Map.of("role", "assistant", "content", first.getAnswer()),
+                Map.of("role", "user", "content", last.getQuestion()),
+                Map.of("role", "assistant", "content", last.getAnswer()),
+                Map.of("role", "user", "content", followUp))),
+                "follow-up should keep the ordinary turns in order without either schedule pair");
+        check(!systemOf(messages).contains(TITLE_1), "follow-up: current schedule title leaked");
+
+        String query = joined(PromptBuilder.buildMessages(NAME, NOW, "내일 일정 뭐 있어?", history, schedules()));
+        check(query.contains(TITLE_1) && query.contains("합성 이전 제목 A") && query.contains("합성 이전 제목 B"),
+                "query: schedule context lost");
+        check(!query.contains(MEMO), "query: schedule memo leaked");
+    }
+
+    private static ChatLog historyTurn(String intent, String question, String answer) {
+        ChatLog log = new ChatLog();
+        log.setIntent(intent);
+        log.setQuestion(question);
+        log.setAnswer(answer);
+        return log;
     }
 
     private static void placeholderSubstitution() {
@@ -132,6 +166,7 @@ public final class PromptBuilderTest {
 
     private static String sentText(String text) {
         ChatLog log = new ChatLog();
+        log.setIntent("chat");
         log.setQuestion("이전 질문");
         log.setAnswer(NAME + "님, 반가워요.");
         return joined(PromptBuilder.buildMessages(NAME, NOW, text, List.of(log), schedules()));
