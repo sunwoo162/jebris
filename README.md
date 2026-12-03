@@ -5,7 +5,7 @@ Java · JSP/Servlet · JDBC · Oracle Database · HTML/CSS/JavaScript · 제브 
 
 F-14 개발 기록 질의는 활성화된 devlog 확장에서 최근 PR·이번 주 팀 활동·공모전 진행·디자인 변경·남은 업무·CI 기록을 조회합니다. `PRJ-1 공모전 어디까지 됐어?`처럼 프로젝트 ID를 말하면 그 ID만 전송하고, 여러 프로젝트가 연결되면 먼저 선택을 요청합니다. 원 발화·개인 일정·대화 기록은 보내지 않습니다. 확장 답변은 LLM·TTS로 보내지 않습니다.
 
-F-1 원장에 없는 PR 작성자·상태·head SHA와 CI 실패 단계·로그는 미확인으로 답합니다. 현재 규칙 템플릿으로 AI 0회이며 실제 GitHub·Figma·AI Hub 호출은 연결하지 않았습니다. 운영 활성화는 기존 확장 환경 설정·사용자 연결 파일·devlog 토큰에 더해 백엔드의 `CAREERON_V1_DEVLOG_BINDINGS`와 같은 workspace의 활동·업무 범위 승인이 필요합니다. 자세한 요청·제한·복구 절차는 구인윤 `docs/program/API.md` §2.2.10에 있습니다.
+F-1 원장에 없는 필드는 기본 모드에서 미확인으로 답합니다. 백엔드에서 `CAREERON_V1_DEVLOG_GITHUB_PUBLIC=true`를 명시하면 승인된 토큰 없는 공개 GitHub GET으로 PR 작성자·상태·head SHA·CI 상태를 읽습니다. 한도 초과 시 확인 시각을 밝힌 이전 공개 캐시 또는 대기로 답하며 PR과 CI의 확인 시각은 구분합니다. 실패 로그·원인은 조회하지 않습니다. 규칙 템플릿으로 AI 0회이며 Figma·AI Hub 실호출은 연결하지 않았습니다. 운영 설정·배포는 별도 승인이고 기존 확장 설정·사용자 연결 파일·devlog 토큰·`CAREERON_V1_DEVLOG_BINDINGS`와 같은 workspace의 활동·업무 범위도 필요합니다. 요청·제한·복구 절차는 구인윤 `docs/program/API.md` §2.2.10에 있습니다.
 
 ```
 크롬 마이크 ──(Web Speech API)──▶ 텍스트
