@@ -29,6 +29,7 @@
 <script src="<%= H.e(ctx) %>/js/comparison-input.js" defer></script>
 <script src="<%= H.e(ctx) %>/js/inbox-preparation.js" defer></script>
 <script src="<%= H.e(ctx) %>/js/inbox-push.js" defer></script>
+<script src="<%= H.e(ctx) %>/js/poster-links.js" defer></script>
 <script src="<%= H.e(ctx) %>/js/vision.js" type="module"></script>
 <style>
     .inbox-comparison { padding: 16px; margin-bottom: 14px; }
@@ -89,6 +90,15 @@
     <p class="inbox-sync" id="inboxSync" data-state="<%= H.e(syncState) %>" aria-live="polite"><%= H.e(syncMessage) %></p>
 
     <p class="inbox-sync" id="inboxPreparationStatus" role="status"></p>
+    <section id="posterIntake" data-api="<%= H.e(ctx) %>/api/inbox/poster" aria-label="포스터 공고 후보">
+        <h2>포스터에서 공고 찾기</h2>
+        <label>포스터 사진 <input type="file" id="posterImage" accept="image/png,image/jpeg"></label>
+        <p>사진은 이 기기에서 처리해요. 주소 인식을 지원하지 않는 기기에서는 직접 입력해 주세요.</p>
+        <label>인쇄된 HTTPS 주소 <input type="url" id="posterPrintedUrl" maxlength="1500"></label>
+        <label>접수할 주소 <select id="posterLinks"></select></label>
+        <button type="button" id="posterSubmit" class="btn btn-ghost" disabled>공고 후보 접수</button>
+        <p id="posterStatus" role="status"></p>
+    </section>
 
     <section id="inboxPush" data-api="<%= H.e(ctx) %>/api/inbox/push"
              data-worker="<%= H.e(ctx) %>/sw.js" aria-label="기기 알림" hidden>

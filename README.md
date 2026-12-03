@@ -121,6 +121,10 @@ sql/               01_create_user.sql, 02_schema.sql
 
 ## 문제 해결
 
+포스터 후보 접수는 `JEBRIS_POSTER_ENABLED=true`와 검토한 공식 호스트 목록 `JEBRIS_POSTER_OFFICIAL_HOSTS`가 있을 때만 서버에서 허용합니다. 호스트는 소문자·쉼표 구분이며, `JEBRIS_CAREERON_SERVICE_TOKEN`에는 `candidate:ingest`가 필요합니다. 사진과 인식한 전체 문장은 브라우저 안에 두고 검토한 URL만 전송합니다. 현재 1단계는 쿼리·프래그먼트·인코딩된 경로가 없는 HTTPS 주소만 접수합니다. 그런 형태의 주소가 필요한 공고는 수동 원문 검토가 필요합니다.
+
+QR은 브라우저의 BarcodeDetector, 인쇄 문자는 TextDetector가 있는 경우에만 기기에서 읽습니다. 지원되지 않으면 인쇄된 URL을 직접 입력합니다. AI 인식은 비활성입니다. 합성 검증은 감지기 대역과 후보 전송 대역을 사용하며 실기기 인식률은 미검증입니다.
+
 | 증상 | 확인할 것 |
 |---|---|
 | `ClassNotFoundException: oracle.jdbc.OracleDriver` | WEB-INF/lib에 ojdbc6.jar가 있는지 |
