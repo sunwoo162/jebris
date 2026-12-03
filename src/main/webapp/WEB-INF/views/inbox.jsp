@@ -27,9 +27,12 @@
 <%@ include file="/WEB-INF/views/common/head.jspf" %>
 <script src="<%= H.e(ctx) %>/js/gestures.js" defer></script>
 <script src="<%= H.e(ctx) %>/js/comparison-input.js" defer></script>
+<script src="<%= H.e(ctx) %>/js/inbox-preparation.js" defer></script>
 <script src="<%= H.e(ctx) %>/js/vision.js" type="module"></script>
 <style>
     .inbox-comparison { padding: 16px; margin-bottom: 14px; }
+    #inboxPreparationPlanForm[hidden] { display: none; }
+    #inboxPreparationPlanForm input { width: 7em; }
     .inbox-comparison-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; }
     .inbox-comparison-grid article { padding: 12px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
     .inbox-comparison-grid article h3 { margin-top: 0; }
@@ -101,6 +104,22 @@
         <div id="inboxComparisonContent"></div>
     </section>
 
+    <section class="panel inbox-comparison" id="inboxPreparationDetails" aria-labelledby="inboxPreparationTitle" hidden>
+        <h2 id="inboxPreparationTitle" tabindex="-1">준비 일정·서류</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-preparation>닫기</button>
+        <h3>서류 체크리스트</h3>
+        <div data-checklist aria-live="polite"></div>
+        <h3>준비 일정</h3>
+        <form id="inboxPreparationPlanForm" class="inbox-comparison-controls" method="get" hidden>
+            <label>기준 마감 <select name="deadlineId" required></select></label>
+            <label>공고 확인(분) <input name="requirementsMinutes" type="number" min="1" max="525600" required></label>
+            <label>서류 준비(분) <input name="documentsMinutes" type="number" min="1" max="525600" required></label>
+            <label>최종 확인(분) <input name="reviewMinutes" type="number" min="1" max="525600" required></label>
+            <button class="btn btn-ghost btn-sm" type="submit">일정 계산</button>
+        </form>
+        <div data-schedule aria-live="polite"></div>
+    </section>
+
     <nav class="inbox-tabs" aria-label="알림 필터">
         <a href="<%= ctx %>/inbox" class="<%= unreadOnly ? "" : "active" %>"<%= unreadOnly ? "" : " aria-current=\"page\"" %>>전체</a>
         <a href="<%= ctx %>/inbox?filter=unread" class="<%= unreadOnly ? "active" : "" %>"<%= unreadOnly ? " aria-current=\"page\"" : "" %>>읽지 않음</a>
@@ -134,6 +153,9 @@
                         <button type="button" class="btn btn-ghost btn-sm inbox-prepare" hidden
                                 data-opportunity="<%= H.e((String) preparation.get("opportunityId")) %>"
                                 data-revision="<%= H.e(String.valueOf(preparation.get("revision"))) %>">기획안 열기</button>
+                        <button type="button" class="btn btn-ghost btn-sm inbox-preparation-details" hidden
+                                data-opportunity="<%= H.e((String) preparation.get("opportunityId")) %>"
+                                data-revision="<%= H.e(String.valueOf(preparation.get("revision"))) %>">준비 일정·서류</button>
                     <% } %>
                 </div>
                 <p class="inbox-message"><%= H.e(n.getMessage()) %></p>

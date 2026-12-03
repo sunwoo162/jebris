@@ -51,6 +51,14 @@ public final class PreparationApiServlet extends HttpServlet {
                     case "lookup" -> preparation.lookup(memberId, Web.param(req, "opportunityId"),
                             Web.paramLong(req, "revision", 0)).join();
                     case "compare" -> preparation.compare(memberId, requestId).join();
+                    case "deadlines" -> preparation.deadlines(memberId, Web.param(req, "opportunityId"),
+                            Web.paramLong(req, "revision", 0)).join();
+                    case "checklist" -> preparation.checklist(memberId, Web.param(req, "opportunityId"),
+                            Web.paramLong(req, "revision", 0)).join();
+                    case "plan" -> preparation.plan(memberId, Web.param(req, "opportunityId"),
+                            Web.paramLong(req, "revision", 0), Web.param(req, "deadlineId"),
+                            Web.paramLong(req, "requirementsMinutes", 0), Web.paramLong(req, "documentsMinutes", 0),
+                            Web.paramLong(req, "reviewMinutes", 0)).join();
                     default -> preparation.read(memberId, requestId).join();
                 };
             }

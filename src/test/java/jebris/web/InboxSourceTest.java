@@ -20,14 +20,14 @@ public final class InboxSourceTest {
     private static final String LITERAL = "\"(?:[^\"\\\\]|\\\\.)*\"";
     private static final Pattern EXPR = Pattern.compile("<%=(.*?)%>", Pattern.DOTALL);
 
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws Exception {
         jspPostsCarryTokenAndEscapeOutput();
         scriptSendsTokenAndAvoidsHtmlInjection();
         servletsUseSessionMemberOnly();
         navShowsInboxAndBadge();
         inboxPreparationUsesTheCurrentSession();
         loginStartsSyncWithoutBlocking();
-        System.out.println("InboxSourceTest passed");
+        System.out.println("InboxSourceTest passed; " + GestureCommandsTest.runNode(null, "src/test/js/inbox-preparation.cjs"));
     }
 
     private static void jspPostsCarryTokenAndEscapeOutput() throws IOException {
@@ -35,7 +35,11 @@ public final class InboxSourceTest {
         Matcher m = FORM.matcher(jsp);
         int posts = 0;
         while (m.find()) {
-            check(m.group(1).toLowerCase().contains("method=\"post\""), "inbox.jsp forms are POST");
+            if (m.group(1).contains("id=\"inboxPreparationPlanForm\"")) {
+                check(m.group(1).contains("method=\"get\""), "preparation estimate is read only");
+                continue;
+            }
+            check(m.group(1).toLowerCase().contains("method=\"post\""), "inbox.jsp state-changing forms are POST");
             check(m.group(2).contains("name=\"_csrf\" value=\"<%= H.e(csrfToken) %>\""), "inbox form carries _csrf");
             posts++;
         }
@@ -85,6 +89,9 @@ public final class InboxSourceTest {
         String js = read(WEBAPP.resolve("js/inbox.js"));
         check(js.contains("postAction(preparationApi, { opportunityId:") && !js.contains("userRef"),
                 "preparation uses shared CSRF POST and sends only opportunity data");
+        String details = read(WEBAPP.resolve("js/inbox-preparation.js"));
+        check(details.contains("request('checklist'") && details.contains("request('plan'")
+                && !details.contains("innerHTML") && !details.contains("userRef"), "read-only backends and escaped rendering");
         String servlet = read(JAVA.resolve("controller/PreparationApiServlet.java"));
         check(servlet.contains("Web.member(req)") && servlet.contains("preparation.submit(memberId, opportunityId, revision)"),
                 "server derives owner and request id");

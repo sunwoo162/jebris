@@ -2,6 +2,7 @@ package jebris.extension;
 
 import java.io.ByteArrayOutputStream;
 import java.net.http.HttpRequest;
+import java.net.URLDecoder;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -23,6 +24,7 @@ public final class PreparationClientTest {
     public static void main(String[] args) {
         checkComparison();
         checkDecision();
+        checkPreparationDetails();
         String stable = PreparationClient.requestId(OWNER, "OPP/fixture", 1);
         check(stable.matches("PRQ-[a-f0-9]{64}"));
         check(stable.equals(PreparationClient.requestId(OWNER, "OPP/fixture", 1)));
@@ -169,6 +171,59 @@ public final class PreparationClientTest {
         check("approve".equals(json.get("decision")) && digest.equals(json.get("digest")));
         client.decide(17, draft, 1, digest, "approve").join();
         check(sent.get().headers().firstValue("Idempotency-Key").orElseThrow().equals(first));
+    }
+
+    private static void checkPreparationDetails() {
+        AtomicReference<HttpRequest> sent = new AtomicReference<>();
+        String deadline = """
+                {"deadlineId":"DL-application","type":"application","date":"2026-12-20","timezone":"Asia/Seoul","precision":"date"}
+                """;
+        String unknown = "{\"state\":\"unknown\"}";
+        var client = new PreparationClient("https://backend.example.invalid/v1", () -> TOKEN,
+                member -> member == 17 ? OWNER : null, request -> {
+                    sent.set(request);
+                    String path = request.uri().getPath();
+                    String response = switch (path) {
+                        case "/v1/opportunities/OPP-fixture" -> """
+                                {"opportunityId":"OPP-fixture","revision":2,"state":"open","verifiedAt":"2026-12-03T00:00:00Z",
+                                 "deadlines":[%s,{"state":"unknown"}],"personalNote":"ignored"}
+                                """.formatted(deadline.replace("\"precision\":\"date\"", "\"state\":\"confirmed\",\"precision\":\"date\""));
+                        case "/v1/opportunities/OPP-fixture/preparation-checklist" -> """
+                                {"opportunityId":"OPP-fixture","revision":2,"items":[{"type":"certificate","status":"unknown",
+                                 "evidenceRefs":[],"relatedDeadlines":[%s]}],"schoolNominationDeadlines":[%s]}
+                                """.formatted(unknown, unknown);
+                        case "/v1/opportunities/OPP-fixture/preparation-plan" -> """
+                                {"opportunityId":"OPP-fixture","revision":2,"deadline":%s,"cutoffBasis":"start_of_deadline_date",
+                                 "planningCutoffAt":"2026-12-19T15:00:00Z","stages":[
+                                 {"id":"requirements","startsAt":"2026-12-19T13:30:00Z","endsAt":"2026-12-19T14:00:00Z"},
+                                 {"id":"documents","startsAt":"2026-12-19T14:00:00Z","endsAt":"2026-12-19T14:30:00Z"},
+                                 {"id":"review","startsAt":"2026-12-19T14:30:00Z","endsAt":"2026-12-19T15:00:00Z"}]}
+                                """.formatted(deadline);
+                        default -> throw new AssertionError(path);
+                    };
+                    return CompletableFuture.completedFuture(new ExtensionTransport.Response(200, response));
+                });
+        rejected(() -> client.checklist(21, "OPP-fixture", 2).join());
+        check(sent.get() == null);
+        check(client.deadlines(17, "OPP/fixture", 2).join().status() == 404 && sent.get() == null);
+        var dates = client.deadlines(17, "OPP-fixture", 2).join();
+        check(((List<?>) dates.body().get("deadlines")).size() == 1 && !dates.body().containsKey("personalNote"));
+        var checklist = client.checklist(17, "OPP-fixture", 2).join();
+        check(checklist.body().get("schoolNominationDeadlines").equals(List.of(Map.of("state", "unknown"))));
+        check(client.checklist(17, "OPP-fixture", 1).join().status() == 409);
+        check(client.deadlines(17, "OPP-fixture", 1).join().status() == 409);
+
+        rejected(() -> client.plan(17, "OPP-fixture", 2, "DL-application", 0, 30, 30).join());
+        check(client.plan(17, "OPP-fixture", 2, "DL-application", 30, 30, 30).join().status() == 200);
+        HttpRequest plan = sent.get();
+        String query = URLDecoder.decode(plan.uri().getRawQuery(), StandardCharsets.UTF_8);
+        check(plan.method().equals("GET") && plan.bodyPublisher().isEmpty());
+        check(query.startsWith("revision=2&deadlineId=DL-application&tasks=") && !query.contains(OWNER));
+        Object tasks = jebris.util.Json.parse(query.substring(query.indexOf("tasks=") + 6));
+        check(tasks.equals(List.of(
+                Map.of("id", "requirements", "durationMinutes", 30L, "predecessors", List.of()),
+                Map.of("id", "documents", "durationMinutes", 30L, "predecessors", List.of("requirements")),
+                Map.of("id", "review", "durationMinutes", 30L, "predecessors", List.of("documents")))));
     }
 
     private static String body(HttpRequest.BodyPublisher publisher) {

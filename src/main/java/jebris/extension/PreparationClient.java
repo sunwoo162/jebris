@@ -1,6 +1,7 @@
 package jebris.extension;
 
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -95,6 +96,37 @@ public final class PreparationClient {
         checkOpportunity(opportunityId, revision);
         String ref = linkedRef(memberId);
         return readRequest(ref, requestId(ref, opportunityId, revision));
+    }
+
+    public CompletableFuture<Result> deadlines(long memberId, String id, long revision) {
+        return readOpportunity(memberId, id, revision, "", body -> PreparationDetails.deadlines(body, id));
+    }
+
+    public CompletableFuture<Result> checklist(long memberId, String id, long revision) {
+        return readOpportunity(memberId, id, revision, "/preparation-checklist",
+                body -> PreparationDetails.checklist(body, id));
+    }
+
+    public CompletableFuture<Result> plan(long memberId, String id, long revision, String deadlineId,
+            long requirements, long documents, long review) {
+        if (!PreparationDetails.validDeadlineId(deadlineId) || looksLikeContact(deadlineId)) {
+            throw new IllegalArgumentException("Invalid preparation deadline");
+        }
+        String query = "?revision=" + revision + "&deadlineId=" + URLEncoder.encode(deadlineId, StandardCharsets.UTF_8)
+                + "&tasks=" + URLEncoder.encode(Json.stringify(PreparationDetails.estimates(requirements, documents, review)),
+                        StandardCharsets.UTF_8);
+        return readOpportunity(memberId, id, revision, "/preparation-plan" + query,
+                body -> PreparationDetails.plan(body, id, deadlineId));
+    }
+
+    private CompletableFuture<Result> readOpportunity(long memberId, String id, long revision, String suffix,
+            Function<String, Map<String, Object>> validate) {
+        checkOpportunity(id, revision);
+        linkedRef(memberId);
+        if (id.contains("/")) return CompletableFuture.completedFuture(new Result(404, Map.of()));
+        return send(request("/v1/opportunities/" + id + suffix).GET(), false, validate)
+                .thenApply(result -> result.status() == 200 && !Long.valueOf(revision).equals(result.body().get("revision"))
+                        ? new Result(409, Map.of()) : result);
     }
 
     private static void checkRequestId(String requestId) {

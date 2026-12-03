@@ -82,6 +82,15 @@
         var preparationApi = page.getAttribute('data-preparation-api');
         var preparationStatus = document.getElementById('inboxPreparationStatus');
         var preparationStates = new Map();
+        var preparationPanel = document.getElementById('inboxPreparationDetails');
+        var preparationDetails = preparationPanel && preparationApi && window.JebrisInboxPreparation
+            && window.JebrisInboxPreparation.attach(preparationPanel, preparationApi, getJson, hasPreparationButton);
+
+        function openPreparationDetails(ref, opener) {
+            if (preparationDetails) preparationDetails.open({
+                id: ref.dataset.opportunity, revision: ref.dataset.revision, key: preparationKey(ref)
+            }, opener);
+        }
         var comparison = document.getElementById('inboxComparison');
         var comparisonContent = document.getElementById('inboxComparisonContent');
         var comparisonTitle = document.getElementById('inboxComparisonTitle');
@@ -97,6 +106,7 @@
         function showComparison(receipt, button) {
             var revision = button.dataset.revision;
             activeComparisonKey = preparationKey(button);
+            if (preparationDetails) preparationDetails.dismissOther(activeComparisonKey);
             var request = ++comparisonRequest;
             comparison.hidden = true;
             if (comparisonInput) comparisonInput.reset();
@@ -109,6 +119,12 @@
                     throw new Error('공고 버전이 달라요. 알림함을 새로고침해 주세요.');
                 }
                 comparisonContent.replaceChildren(el('p', '', body.role + ' · ' + body.goal));
+                if (preparationDetails) {
+                    var details = el('button', 'btn btn-ghost btn-sm', '준비 일정·서류');
+                    details.type = 'button';
+                    details.addEventListener('click', function () { openPreparationDetails(button, details); });
+                    comparisonContent.appendChild(details);
+                }
                 var columns = el('div', 'inbox-comparison-grid');
                 var current = el('article');
                 current.appendChild(el('h3', '', '현재 방식'));
@@ -279,6 +295,10 @@
         }
 
         function updatePreparationButtons() {
+            list.querySelectorAll('.inbox-preparation-details').forEach(function (button) {
+                button.hidden = !preparationDetails;
+            });
+            if (preparationDetails) preparationDetails.refresh();
             list.querySelectorAll('.inbox-prepare').forEach(function (button) {
                 var state = preparationStates.get(preparationKey(button));
                 button.hidden = !preparationApi;
@@ -288,6 +308,11 @@
         }
 
         list.addEventListener('click', function (event) {
+            var details = event.target.closest ? event.target.closest('.inbox-preparation-details') : null;
+            if (details) {
+                openPreparationDetails(details, details);
+                return;
+            }
             var button = event.target.closest ? event.target.closest('.inbox-prepare') : null;
             if (!button || !preparationApi) return;
             var key = preparationKey(button);
@@ -356,6 +381,7 @@
                 var form = li.querySelector('.inbox-read-form, .inbox-read-btn');
                 if (form) form.remove();
             }
+            if (preparationDetails) preparationDetails.refresh();
             refreshEmpty();
         }
 
@@ -419,6 +445,11 @@
                 prepare.dataset.opportunity = item.preparation.opportunityId;
                 prepare.dataset.revision = String(item.preparation.revision);
                 head.appendChild(prepare);
+                var details = el('button', 'btn btn-ghost btn-sm inbox-preparation-details', '준비 일정·서류');
+                details.type = 'button';
+                details.dataset.opportunity = prepare.dataset.opportunity;
+                details.dataset.revision = prepare.dataset.revision;
+                head.appendChild(details);
             }
             li.appendChild(head);
             li.appendChild(el('p', 'inbox-message', item.message));

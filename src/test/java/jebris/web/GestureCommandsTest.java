@@ -104,7 +104,7 @@ public final class GestureCommandsTest {
         return runNode(script, "-");
     }
 
-    private static String runNode(String script, String file) throws Exception {
+    static String runNode(String script, String file) throws Exception {
         Process p;
         try {
             p = new ProcessBuilder("node", file).redirectErrorStream(true).start();
