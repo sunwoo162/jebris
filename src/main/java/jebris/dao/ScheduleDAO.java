@@ -86,6 +86,22 @@ public class ScheduleDAO {
         }
     }
 
+    /** 과거 대화의 일정 제목을 로컬에서 거르기 위한 본인 일정 제목. */
+    public List<String> findCurrentTitles(long memberId) throws SQLException {
+        String sql = "SELECT DISTINCT title FROM SCHEDULE WHERE member_id = ? AND status <> 'CANCELED'";
+        try (Connection conn = DBUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, memberId);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<String> titles = new ArrayList<>();
+                while (rs.next()) {
+                    titles.add(rs.getString(1));
+                }
+                return titles;
+            }
+        }
+    }
+
     public int update(Schedule s) throws SQLException {
         String sql = "UPDATE SCHEDULE SET title = ?, start_at = ?, memo = ?, status = ?"
                 + " WHERE member_id = ? AND schedule_id = ?";

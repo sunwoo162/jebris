@@ -1,5 +1,6 @@
 package jebris.service;
 
+import java.text.Normalizer;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -116,12 +117,22 @@ public final class PromptBuilder {
      */
     public static List<Map<String, Object>> buildMessages(String memberName, LocalDateTime now, String text,
             List<ChatLog> history, List<Schedule> schedules) {
+        return buildMessages(memberName, now, text, history, schedules, List.of());
+    }
+
+    static List<Map<String, Object>> buildMessages(String memberName, LocalDateTime now, String text,
+            List<ChatLog> history, List<Schedule> schedules, List<String> localTitles) {
         List<Schedule> included = isScheduleRelated(text) ? (schedules == null ? List.of() : schedules) : null;
+        List<String> titleMatches = included == null ? localTitles.stream()
+                .filter(title -> title != null && !title.isBlank())
+                .map(title -> normalized(title.strip()))
+                .distinct()
+                .toList() : List.of();
         List<Map<String, Object>> messages = new ArrayList<>();
         messages.add(message("system", systemPrompt(now, included, INCLUDE_SCHEDULE_MEMO)));
         if (history != null) {
             for (ChatLog c : history) {
-                if (included == null && isScheduleRelated(c.getQuestion())) {
+                if (included == null && (isScheduleRelated(c.getQuestion()) || containsTitle(c.getAnswer(), titleMatches))) {
                     continue;
                 }
                 messages.add(message("user", maskName(c.getQuestion(), memberName)));
@@ -130,6 +141,18 @@ public final class PromptBuilder {
         }
         messages.add(message("user", text));
         return messages;
+    }
+
+    private static boolean containsTitle(String answer, List<String> titles) {
+        if (answer == null || titles.isEmpty()) {
+            return false;
+        }
+        String normalizedAnswer = normalized(answer);
+        return titles.stream().anyMatch(normalizedAnswer::contains);
+    }
+
+    private static String normalized(String value) {
+        return Normalizer.normalize(value, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
     }
 
     /**

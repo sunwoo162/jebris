@@ -59,15 +59,20 @@ public class AssistantService {
             return reply;
         }
         LocalDateTime now = LocalDateTime.now(ZONE);
+        boolean scheduleRelated = PromptBuilder.isScheduleRelated(text);
         List<Schedule> schedules;
         List<ChatLog> history;
+        List<String> localTitles;
         try {
-            // 일정은 일정 관련 발화일 때만 읽고 보낸다 (P2-F, 개인정보 최소화).
-            schedules = PromptBuilder.isScheduleRelated(text)
+            schedules = scheduleRelated
                     ? scheduleDAO.findBetween(member.getMemberId(), now.toLocalDate().atStartOfDay(),
                             now.toLocalDate().plusDays(PromptBuilder.SCHEDULE_DAYS + 1L).atStartOfDay())
                     : List.of();
             history = chatLogDAO.findRecent(member.getMemberId(), HISTORY_COUNT);
+            // 무관 요청에서는 기록을 거르는 데 필요한 제목만 로컬 조회한다.
+            localTitles = !scheduleRelated && !history.isEmpty()
+                    ? scheduleDAO.findCurrentTitles(member.getMemberId())
+                    : List.of();
         } catch (SQLException e) {
             e.printStackTrace();
             return AssistantReply.fail("데이터베이스에 연결하지 못했어요. Oracle이 켜져 있는지 확인해 주세요.");
@@ -76,7 +81,7 @@ public class AssistantService {
         // 1) LLM 호출
         // 실명은 보내지 않는다. 모델은 PromptBuilder.NAME_TOKEN으로 부르고 아래에서 실명으로 바꾼다.
         List<Map<String, Object>> messages = PromptBuilder.buildMessages(member.getMemberName(), now, text,
-                history, schedules);
+                history, schedules, localTitles);
 
         String content;
         try {

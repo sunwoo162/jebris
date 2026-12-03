@@ -47,6 +47,7 @@ public class AssistantExtensionTest {
         check(requests.stream().allMatch(requests.get(19)::equals), "no raw text or member data");
         fixture.expectNoCoreCalls();
         fixture.checkCoreSchedule();
+        checkUnrelatedFollowUpFiltersScheduleTitle();
         Fixture falsePositive = new Fixture(router(manifest, (target, body) -> {
             throw new AssertionError("ASCII keyword must not match inside another word");
         }));
@@ -92,6 +93,62 @@ public class AssistantExtensionTest {
 
     private static ExtensionRouter router(ExtensionManifest manifest, ExtensionRouter.Transport transport) {
         return new ExtensionRouter(List.of(manifest), id -> id == 314 ? USER_REF : null, transport);
+    }
+
+    private static void checkUnrelatedFollowUpFiltersScheduleTitle() {
+        Member member = new Member();
+        member.setMemberId(314);
+        List<ChatLog> turns = new ArrayList<>();
+        for (String[] turn : new String[][] {
+                {"그게 뭐였지?", "합성 세미나 ALPHA예요."},
+                {"그 밖에는?", "BORROWED 제목은 다른 회원의 합성 일정이에요."},
+                {"광합성이 뭐야?", "빛으로 양분을 만들어요."}
+        }) {
+            ChatLog log = new ChatLog();
+            log.setQuestion(turn[0]);
+            log.setAnswer(turn[1]);
+            turns.add(log);
+        }
+        ScheduleDAO schedules = new ScheduleDAO() {
+            @Override
+            public List<String> findCurrentTitles(long memberId) {
+                check(memberId == member.getMemberId(), "title lookup must be scoped to the signed-in member");
+                return List.of("합성 세미나 alpha", "unused private title", " ");
+            }
+
+            @Override
+            public List<Schedule> findBetween(long memberId, LocalDateTime from, LocalDateTime to) {
+                throw new AssertionError("unrelated request must not load the schedule list");
+            }
+        };
+        ChatLogDAO history = new ChatLogDAO() {
+            @Override
+            public List<ChatLog> findRecent(long memberId, int count) {
+                return turns;
+            }
+
+            @Override
+            public long insert(ChatLog log) {
+                return 1;
+            }
+        };
+        JebService model = new JebService() {
+            @Override
+            public String chat(List<Map<String, Object>> messages, int maxTokens) {
+                String prompt = Json.stringify(messages);
+                check(!prompt.contains("그게 뭐였지?") && !prompt.contains("합성 세미나")
+                        && !prompt.contains("unused private title"), "local titles and the matching turn must stay local");
+                check(prompt.contains("그 밖에는?") && prompt.contains("BORROWED")
+                        && prompt.contains("빛으로 양분을 만들어요.") && prompt.contains("그거 다시 설명해줘"),
+                        "other turns and the follow-up are retained");
+                return "{\"intent\":\"chat\",\"answer\":\"다시 설명할게요.\"}";
+            }
+        };
+        ExtensionRouter none = new ExtensionRouter(List.of(), id -> null, (target, body) -> {
+            throw new AssertionError("no extension transport expected");
+        });
+        check(new AssistantService(none, model, schedules, history).handle(member, "그거 다시 설명해줘", false).isOk(),
+                "follow-up proceeds to the synthetic model");
     }
 
     private static void check(boolean condition, String description) {
