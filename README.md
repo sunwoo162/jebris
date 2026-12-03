@@ -3,6 +3,10 @@
 말로 묻고 음성으로 답을 듣는 AI 비서 웹 서비스
 Java · JSP/Servlet · JDBC · Oracle Database · HTML/CSS/JavaScript · 제브 AI Hub
 
+F-14 개발 기록 질의는 활성화된 devlog 확장에서 최근 PR·이번 주 팀 활동·공모전 진행·디자인 변경·남은 업무·CI 기록을 조회합니다. `PRJ-1 공모전 어디까지 됐어?`처럼 프로젝트 ID를 말하면 그 ID만 전송하고, 여러 프로젝트가 연결되면 먼저 선택을 요청합니다. 원 발화·개인 일정·대화 기록은 보내지 않습니다. 확장 답변은 LLM·TTS로 보내지 않습니다.
+
+F-1 원장에 없는 PR 작성자·상태·head SHA와 CI 실패 단계·로그는 미확인으로 답합니다. 현재 규칙 템플릿으로 AI 0회이며 실제 GitHub·Figma·AI Hub 호출은 연결하지 않았습니다. 운영 활성화는 기존 확장 환경 설정·사용자 연결 파일·devlog 토큰에 더해 백엔드의 `CAREERON_V1_DEVLOG_BINDINGS`와 같은 workspace의 활동·업무 범위 승인이 필요합니다. 자세한 요청·제한·복구 절차는 구인윤 `docs/program/API.md` §2.2.10에 있습니다.
+
 ```
 크롬 마이크 ──(Web Speech API)──▶ 텍스트
    └─▶ /api/chat (Servlet) ─▶ AssistantService ─▶ 제브 flash-next (답변 + 일정 추출)

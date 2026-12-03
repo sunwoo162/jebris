@@ -17,6 +17,7 @@ import java.util.function.LongFunction;
 import java.util.regex.Pattern;
 
 import jebris.util.Json;
+import jebris.extension.devlog.DevlogIntent;
 
 /** Matches an explicit intent or keyword before any private context or model is needed. */
 public final class ExtensionRouter {
@@ -76,7 +77,8 @@ public final class ExtensionRouter {
             return Optional.of(unavailable(manifest));
         }
         String body = Json.stringify(Map.of("schemaVersion", 1, "intent", route.intent(),
-                "userRef", userRef, "slots", Map.of(), "locale", "ko-KR", "outputs", manifest.outputs()));
+                "userRef", userRef, "slots", "devlog".equals(manifest.id()) ? DevlogIntent.slots(text) : Map.of(),
+                "locale", "ko-KR", "outputs", manifest.outputs()));
         CompletableFuture<String> response = null;
         try {
             response = transport.send(manifest, body);
@@ -106,10 +108,24 @@ public final class ExtensionRouter {
                 }
             }
         }
+        // Built-in devlog predicates run before literal keyword fallback, so harmless word order
+        // changes cannot fall through to the personal assistant/model path.
+        String devlogIntent = DevlogIntent.match(text);
+        if (devlogIntent != null) {
+            for (ExtensionManifest manifest : manifests) {
+                if ("devlog".equals(manifest.id()) && manifest.intents().contains(devlogIntent)) {
+                    return Optional.of(new Route(manifest, devlogIntent));
+                }
+            }
+        }
         for (Keyword keyword : keywords) {
             if (keyword.pattern().matcher(text).find()) {
                 // Manifest v1 lists keywords for the extension. The first intent is its default.
                 ExtensionManifest manifest = keyword.manifest();
+                if ("devlog".equals(manifest.id())) {
+                    String intent = DevlogIntent.match(text);
+                    if (intent != null && manifest.intents().contains(intent)) return Optional.of(new Route(manifest, intent));
+                }
                 return Optional.of(new Route(manifest, manifest.intents().get(0)));
             }
         }
