@@ -7,6 +7,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,8 @@ import jebris.util.Json;
 public final class PreparationClient {
     private static final Set<String> RESULT_KEYS =
             Set.of("schemaVersion", "requestId", "taskId", "state", "updatedAt", "proposalIds");
+    private static final Set<String> DECISIONS = Set.of("approve", "rework", "reject", "defer");
+    private static final String SHA256 = "sha256:[a-f0-9]{64}";
     private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[A-Za-z]{2,}");
     private static final Pattern PHONE = Pattern.compile(
             "(?<![0-9])01[016789][-. ]\\d{3,4}[-. ]\\d{4}(?![0-9])|^01[016789]\\d{7,8}$");
@@ -57,14 +60,18 @@ public final class PreparationClient {
                 "minimalConditions", Map.of(), "requestedAction", "draft_proposal"));
         return send(request("/v1/prep-requests").header("Idempotency-Key", requestId)
                 .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)),
-                requestId, true);
+                true, response -> validatedResult(response, requestId));
     }
 
     /** All UI entry points share a request key for the same member, opportunity and revision. */
     static String requestId(String userRef, String opportunityId, long revision) {
-        byte[] key = Json.stringify(List.of(userRef, opportunityId, revision)).getBytes(StandardCharsets.UTF_8);
+        return opaqueKey("PRQ-", List.of(userRef, opportunityId, revision));
+    }
+
+    private static String opaqueKey(String prefix, List<?> parts) {
+        byte[] key = Json.stringify(parts).getBytes(StandardCharsets.UTF_8);
         try {
-            return "PRQ-" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key));
+            return prefix + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is required", e);
         }
@@ -80,11 +87,138 @@ public final class PreparationClient {
     }
 
     public CompletableFuture<Result> read(long memberId, String requestId) {
+        checkRequestId(requestId);
+        return readRequest(linkedRef(memberId), requestId);
+    }
+
+    public CompletableFuture<Result> lookup(long memberId, String opportunityId, long revision) {
+        checkOpportunity(opportunityId, revision);
+        String ref = linkedRef(memberId);
+        return readRequest(ref, requestId(ref, opportunityId, revision));
+    }
+
+    private static void checkRequestId(String requestId) {
         if (requestId == null || !requestId.matches("[A-Za-z0-9_-]{8,80}") || looksLikeContact(requestId)) {
             throw new IllegalArgumentException("Invalid preparation request ID");
         }
+    }
+
+    private CompletableFuture<Result> readRequest(String ref, String requestId) {
+        return send(request("/v1/prep-requests/" + requestId + "?userRef=" + ref).GET(),
+                false, response -> validatedResult(response, requestId));
+    }
+
+    public CompletableFuture<Result> compare(long memberId, String requestId) {
+        checkRequestId(requestId);
         String ref = linkedRef(memberId);
-        return send(request("/v1/prep-requests/" + requestId + "?userRef=" + ref).GET(), requestId, false);
+        return readRequest(ref, requestId).thenCompose(receipt -> {
+            if (receipt.status() != 200) return CompletableFuture.completedFuture(receipt);
+            var drafts = new ArrayList<CompletableFuture<ComparisonDraft>>();
+            for (Object value : (List<?>) receipt.body().get("proposalIds")) {
+                String id = (String) value; // IDs have already passed validatedResult.
+                HttpRequest lookup = request("/v1/proposals/" + id + "?userRef=" + ref).GET().build();
+                drafts.add(exchange.apply(lookup).thenApply(response -> {
+                    if (response.status() != 200) throw new Unavailable();
+                    return comparisonDraft(response.body(), id);
+                }));
+            }
+            return CompletableFuture.allOf(drafts.toArray(CompletableFuture<?>[]::new)).thenApply(ignored -> {
+                var values = drafts.stream().map(CompletableFuture::join).toList();
+                ComparisonDraft first = values.get(0);
+                if (values.stream().anyMatch(draft -> !draft.context().equals(first.context()))) {
+                    throw new IllegalArgumentException("Proposals do not share a comparison context");
+                }
+                var context = first.context();
+                return new Result(200, Map.of("requestId", requestId, "revision", context.revision(),
+                        "role", context.role(), "goal", context.goal(), "currentApproach", context.current(),
+                        "proposals", values.stream().map(ComparisonDraft::details).toList()));
+            });
+        });
+    }
+
+    public CompletableFuture<Result> decide(long memberId, String proposalId, long version, String digest, String decision) {
+        if (proposalId == null || !proposalId.matches("PRP-[a-f0-9]{40}")
+                || version < 1 || version > 9007199254740991L || digest == null || !digest.matches(SHA256)
+                || decision == null || !DECISIONS.contains(decision)) {
+            throw new IllegalArgumentException("Invalid proposal decision");
+        }
+        String ref = linkedRef(memberId);
+        String key = opaqueKey("DEC-", List.of(ref, proposalId, version, digest, decision));
+        String body = Json.stringify(Map.of("schemaVersion", 1, "proposalId", proposalId, "version", version,
+                "scope", "development", "digest", digest, "decision", decision, "userRef", ref, "idempotencyKey", key));
+        return send(request("/v1/decisions").header("Idempotency-Key", key)
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)),
+                true, PreparationClient::validatedDecision);
+    }
+
+    private static Map<String, Object> validatedDecision(String body) {
+        if (!(Json.parse(body) instanceof Map<?, ?> result) || !Long.valueOf(1).equals(result.get("schemaVersion"))
+                || !(result.get("decisionId") instanceof String id) || !id.matches("DEC-[a-zA-Z0-9_-]{1,80}")
+                || !(result.get("createdTaskIds") instanceof List<?> tasks)
+                || !tasks.stream().allMatch(task -> task instanceof String value && value.matches("TASK-[a-f0-9-]{36}"))) {
+            throw new IllegalArgumentException("Invalid decision response");
+        }
+        if (result.containsKey("pendingWorkIntentId")) {
+            if (!(result.get("pendingWorkIntentId") instanceof String intent) || !intent.matches("WINT-[a-zA-Z0-9_-]{1,80}")) {
+                throw new IllegalArgumentException("Invalid work intent reference");
+            }
+            return Map.of("decisionId", id, "createdTaskIds", List.copyOf(tasks), "pendingWorkIntentId", intent);
+        }
+        return Map.of("decisionId", id, "createdTaskIds", List.copyOf(tasks));
+    }
+
+    private record ComparisonContext(long revision, String role, String goal, String current) {}
+    private record ComparisonDraft(ComparisonContext context, Map<String, Object> details) {}
+
+    private static ComparisonDraft comparisonDraft(String body, String proposalId) {
+        if (!(Json.parse(body) instanceof Map<?, ?> draft) || !Long.valueOf(1).equals(draft.get("schemaVersion"))
+                || !proposalId.equals(draft.get("proposalId")) || !(draft.get("version") instanceof Long version)
+                || version < 1 || version > 9007199254740991L || !(draft.get("digest") instanceof String digest)
+                || !digest.matches(SHA256) || !(draft.get("opportunityRevision") instanceof Long revision)
+                || revision < 1 || revision > 9007199254740991L
+                || !(draft.get("alternatives") instanceof List<?> alternatives)
+                || alternatives.size() < 2 || alternatives.size() > 3
+                || !(alternatives.get(0) instanceof Map<?, ?> selected)
+                || !(draft.get("trialSteps") instanceof List<?> steps) || steps.size() < 2 || steps.size() > 3) {
+            throw new IllegalArgumentException("Invalid proposal comparison data");
+        }
+        var descriptions = new ArrayList<String>();
+        for (Object entry : steps) {
+            if (!(entry instanceof Map<?, ?> step) || !Long.valueOf(descriptions.size() + 1L).equals(step.get("step"))) {
+                throw new IllegalArgumentException("Invalid trial step order");
+            }
+            descriptions.add(comparisonText(step.get("description")));
+        }
+        var context = new ComparisonContext(revision, comparisonText(draft.get("role")),
+                comparisonText(draft.get("goal")), comparisonText(draft.get("currentApproach")));
+        return new ComparisonDraft(context, Map.of("proposalId", proposalId, "version", version, "digest", digest, "title", comparisonText(selected.get("title")),
+                "tradeoffs", comparisonText(selected.get("tradeoffs")), "steps", List.copyOf(descriptions),
+                "evidence", comparisonEvidence(draft.get("evidence")),
+                "assumptions", comparisonTexts(draft.get("assumptions"))));
+    }
+
+    private static List<Map<String, Object>> comparisonEvidence(Object value) {
+        if (!(value instanceof List<?> facts)) throw new IllegalArgumentException("Invalid evidence");
+        var evidence = new ArrayList<Map<String, Object>>();
+        for (Object entry : facts) {
+            if (!(entry instanceof Map<?, ?> fact)) throw new IllegalArgumentException("Invalid evidence item");
+            var refs = comparisonTexts(fact.get("evidenceRefs"));
+            if (refs.isEmpty()) throw new IllegalArgumentException("Missing evidence reference");
+            evidence.add(Map.of("claim", comparisonText(fact.get("claim")), "evidenceRefs", refs));
+        }
+        return List.copyOf(evidence);
+    }
+
+    private static List<String> comparisonTexts(Object value) {
+        if (!(value instanceof List<?> list)) throw new IllegalArgumentException("Invalid comparison list");
+        return list.stream().map(PreparationClient::comparisonText).toList();
+    }
+
+    private static String comparisonText(Object value) {
+        if (!(value instanceof String text) || text.isBlank() || text.length() > 12000) {
+            throw new IllegalArgumentException("Invalid comparison text");
+        }
+        return text;
     }
 
     private String linkedRef(long memberId) {
@@ -104,11 +238,12 @@ public final class PreparationClient {
                 .header("Accept", "application/json").header("Authorization", "Bearer " + access);
     }
 
-    private CompletableFuture<Result> send(HttpRequest.Builder builder, String requestId, boolean post) {
+    private CompletableFuture<Result> send(HttpRequest.Builder builder, boolean post,
+            Function<String, Map<String, Object>> validate) {
         return exchange.apply(builder.build()).thenApply(response -> {
             int status = response.status();
             if (status == 200 || (post && status == 201)) {
-                return new Result(status, validatedResult(response.body(), requestId));
+                return new Result(status, validate.apply(response.body()));
             }
             if (status == 400 || status == 404 || status == 409 || status == 422) {
                 return new Result(status, Map.of());

@@ -29,7 +29,8 @@ public final class GestureCommandsTest {
         commandsModuleIsSafe();
         existingGesturesAreKept();
         String logic = coreLogicUnderNode();
-        System.out.println("GestureCommandsTest passed (" + logic + ")");
+        String comparison = runNode(null, "src/test/js/comparison-input.cjs");
+        System.out.println("GestureCommandsTest passed (" + logic + "; " + comparison + ")");
     }
 
     private static void mainPageLoadsCommandsBeforeJarvis() throws IOException {
@@ -100,16 +101,20 @@ public final class GestureCommandsTest {
         String script = "const sb = {}; sb.window = sb;\n"
                 + "require('vm').runInNewContext(require('fs').readFileSync('" + path + "', 'utf8'), sb);\n"
                 + "const C = sb.JebrisCommandsCore;\n" + NODE_TEST;
+        return runNode(script, "-");
+    }
+
+    private static String runNode(String script, String file) throws Exception {
         Process p;
         try {
-            p = new ProcessBuilder("node", "-").redirectErrorStream(true).start();
+            p = new ProcessBuilder("node", file).redirectErrorStream(true).start();
         } catch (IOException e) {
             check(!"1".equals(System.getenv("JEBRIS_REQUIRE_NODE")), "node is required but not found");
             System.out.println("[GestureCommandsTest] node not found, skipping commands-core.js logic test");
             return "logic skipped: no node";
         }
         try (OutputStream in = p.getOutputStream()) {
-            in.write(script.getBytes(StandardCharsets.UTF_8));
+            if (script != null) in.write(script.getBytes(StandardCharsets.UTF_8));
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (InputStream s = p.getInputStream()) {
@@ -117,7 +122,7 @@ public final class GestureCommandsTest {
         }
         check(p.waitFor(60, TimeUnit.SECONDS), "node test timed out");
         String text = out.toString(StandardCharsets.UTF_8).trim();
-        check(p.exitValue() == 0 && text.startsWith("ok "), "commands-core.js logic test failed:\n" + text);
+        check(p.exitValue() == 0 && text.startsWith("ok "), "Node logic test failed:\n" + text);
         return "logic " + text;
     }
 

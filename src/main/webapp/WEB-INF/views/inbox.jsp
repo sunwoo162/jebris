@@ -25,7 +25,20 @@
 <html lang="ko">
 <head>
 <%@ include file="/WEB-INF/views/common/head.jspf" %>
+<script src="<%= H.e(ctx) %>/js/gestures.js" defer></script>
+<script src="<%= H.e(ctx) %>/js/comparison-input.js" defer></script>
+<script src="<%= H.e(ctx) %>/js/vision.js" type="module"></script>
 <style>
+    .inbox-comparison { padding: 16px; margin-bottom: 14px; }
+    .inbox-comparison-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; }
+    .inbox-comparison-grid article { padding: 12px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+    .inbox-comparison-grid article h3 { margin-top: 0; }
+    .inbox-comparison-controls, .inbox-comparison-step-nav:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .inbox-comparison-preview { position: relative; max-width: 240px; margin-bottom: 10px; }
+    .inbox-comparison-preview video { display: block; width: 100%; border-radius: 8px; }
+    .inbox-comparison-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .inbox-comparison-controls { margin-bottom: 12px; }
+    .inbox-comparison-grid ol { padding-inline-start: 1.3em; }
     .inbox-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
     .inbox-tabs a { padding: 6px 14px; border-radius: 10px; color: var(--muted); text-decoration: none; border: 1px solid var(--line); }
     .inbox-tabs a.active { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
@@ -73,6 +86,21 @@
 
     <p class="inbox-sync" id="inboxPreparationStatus" role="status"></p>
 
+    <section class="panel inbox-comparison" id="inboxComparison" aria-labelledby="inboxComparisonTitle" hidden>
+        <h2 id="inboxComparisonTitle" tabindex="-1">기획안 비교</h2>
+        <p>이 체험은 시뮬레이션입니다. 실제 사용자 검증은 별도로 필요해요.</p>
+        <div class="inbox-comparison-controls">
+            <button type="button" class="btn btn-ghost btn-sm" id="inboxComparisonCamera" aria-pressed="false">제스처 켜기</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="inboxComparisonVoice">음성 명령</button>
+        </div>
+        <p class="inbox-sync" id="inboxComparisonInputStatus" role="status"></p>
+        <div class="inbox-comparison-preview" id="inboxComparisonPreview" aria-hidden="true" hidden>
+            <video id="camVideo" muted playsinline></video>
+            <canvas id="camCanvas"></canvas>
+        </div>
+        <div id="inboxComparisonContent"></div>
+    </section>
+
     <nav class="inbox-tabs" aria-label="알림 필터">
         <a href="<%= ctx %>/inbox" class="<%= unreadOnly ? "" : "active" %>"<%= unreadOnly ? "" : " aria-current=\"page\"" %>>전체</a>
         <a href="<%= ctx %>/inbox?filter=unread" class="<%= unreadOnly ? "active" : "" %>"<%= unreadOnly ? " aria-current=\"page\"" : "" %>>읽지 않음</a>
@@ -105,7 +133,7 @@
                     <% if (!preparation.isEmpty()) { %>
                         <button type="button" class="btn btn-ghost btn-sm inbox-prepare" hidden
                                 data-opportunity="<%= H.e((String) preparation.get("opportunityId")) %>"
-                                data-revision="<%= H.e(String.valueOf(preparation.get("revision"))) %>">준비 요청</button>
+                                data-revision="<%= H.e(String.valueOf(preparation.get("revision"))) %>">기획안 열기</button>
                     <% } %>
                 </div>
                 <p class="inbox-message"><%= H.e(n.getMessage()) %></p>

@@ -38,12 +38,21 @@ public final class PreparationApiServlet extends HttpServlet {
         try {
             long memberId = member.getMemberId();
             PreparationClient.Result result;
-            if (submit) {
+            if (submit && "decision".equals(Web.param(req, "view"))) {
+                result = preparation.decide(memberId, Web.param(req, "proposalId"), Web.paramLong(req, "version", 0),
+                        Web.param(req, "digest"), Web.param(req, "decision")).join();
+            } else if (submit) {
                 String opportunityId = Web.param(req, "opportunityId");
                 long revision = Web.paramLong(req, "revision", 0);
                 result = preparation.submit(memberId, opportunityId, revision).join();
             } else {
-                result = preparation.read(memberId, Web.param(req, "requestId")).join();
+                String requestId = Web.param(req, "requestId");
+                result = switch (Web.param(req, "view")) {
+                    case "lookup" -> preparation.lookup(memberId, Web.param(req, "opportunityId"),
+                            Web.paramLong(req, "revision", 0)).join();
+                    case "compare" -> preparation.compare(memberId, requestId).join();
+                    default -> preparation.read(memberId, requestId).join();
+                };
             }
             switch (result.status()) {
                 case 200, 201 -> {
