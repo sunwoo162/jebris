@@ -27,26 +27,14 @@
 - `config.properties`, `local.bat`, API 키를 커밋하거나 출력하는 것 (`.claude/hooks/secret-guard.sh`가 막는다)
 - `sql/02_schema.sql` 재실행 (기존 테이블을 DROP한다)
 
-## 세션 분담 (D25, 2026-12-03 창업자 지시 · D24 대체) — 세션 시작 시 반드시 확인
+## 세션 분담 (D28, 2026-12-04 창업자 지시 · D25·D27 레인 통합) — 세션 시작 시 반드시 확인
 
-Codex 두 세션이 **서로 기다리지 않고 따로** 일한다. 각자 자기 작업을 만들고, 검증하고, `develop`에 올리고, 기록까지 한다. 창업자가 "너는 A" 또는 "너는 B"라고 지정하면 아래 문서 두 개부터 읽는다. 문서는 구인윤 저장소 `GUINYOON/career-on-codex`에 있다.
+**Codex 한 명이 모든 작업을 한다.** 제브리스는 워크스페이스 없이도 반드시 독립 동작해야 하며, 워크스페이스 기능은 명령 확장으로만 붙인다 (D29). 예전 A·B·C 레인은 하나로 합쳤다. 시작할 때 구인윤 저장소 `GUINYOON/career-on-codex`의 아래 두 문서부터 읽는다.
 
-- `docs/program/lanes/README.md`: 공통 규칙. 소유 범위, 통합·push 절차, 금지 사항
-- 자기 브리프 `docs/program/lanes/A.md` 또는 `B.md`: 읽을 문서, 할 일 순서, 진행 기록
+1. `docs/program/PLAN.md`: 두 제품(①제브리스 독립 완결, ②워크스페이스=구인윤+이설+Studio 직접 사용)과 명령 카탈로그 연결, 원칙, 완성 순서
+2. `docs/program/lanes/CODEX.md`: 읽을 문서, 할 일 순서, 통합·push 절차, 절대 규칙, 진행 기록(§8)
 
-| 역할 | 담당 |
-|---|---|
-| **Codex A** 핵심 흐름 | 제브리스 전체와 구인윤 `/v1`·준비·기획안·승인. 작업 순서는 P2-H → P3-C → P3-B → P5-A |
-| **Codex B** 공급·알림 | 구인윤 Discord·수집·알림·준비 일정·체크리스트. 작업 순서는 X-1 → F-7·F-9 → P1-F → F-10b → P1-J → X-10·X-9 → F-12 |
-
-- 두 세션이 만나는 곳은 원격 `develop` 하나다. 먼저 올린 쪽의 커밋을 나중 쪽이 rebase로 받는다.
-- 기준 worktree(`career-on-codex`, `jebris`)에는 직접 커밋하지 않는다.
-- 진행 기록은 각자 자기 브리프 §8에 남긴다.
-
-**방향:** P5-A 흐름 하나를 먼저 끝까지 완성한다. P5-A는 장학금 1건과 SW 대회 1건으로, 제브리스에서 공고를 보고 → 준비를 요청하고 → 기획안을 비교하고 → 승인한 뒤 → Discord 알림을 받는 흐름이다.
-
-**동결 (P5-A 통과 전 착수 금지):** X-4·X-5·X-6·X-7, F-1·F-2·F-3·F-4·F-5, F-8, F-13·F-14·F-15, P4-B, P2-E, P2-F2, P1-H, P1-L, P1-K2, S0-16, S0-19. 이미 통합된 X-2·X-3·X-8·F-6·F-11·P1-I는 고장 수리만 한다.
-
-- 승인 규칙은 구인윤 `docs/program/HANDOVER.md` §6 그대로 적용한다.
-- Claude는 창업자가 지정한 단건만 한다.
-- 이 절과 `lanes/README.md`는 창업자나 PM만 고친다.
+- 대상 저장소는 구인윤(`career-on-codex`), 제브리스(`jebris`), Portfolio Studio(`C:\Users\user\Documents\portfolio-studio`, 로컬 비공개 Git, 원격 금지)다.
+- 작업은 `GUINYOON/.worktrees/` 안에서만 한다. 기준 worktree에는 직접 커밋하지 않는다.
+- 승인 규칙은 HANDOVER §6과 GO-LIVE 그대로다. Claude는 창업자가 지정한 단건이나 기획만 맡는다.
+- 이 절, `PLAN.md`, `CODEX.md` §0~§5는 창업자나 PM만 고친다. 옛 `lanes/A.md`·`B.md`·`C.md`·`README.md`는 이력이다.
