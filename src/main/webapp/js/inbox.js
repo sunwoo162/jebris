@@ -148,6 +148,10 @@
                         return item.claim + ' · ' + item.evidenceRefs.join(', ');
                     }));
                     appendComparisonNotes(column, '가정 · 확인 필요', proposal.assumptions);
+                    if (proposal.planningKit) {
+                        if (!window.JebrisPlanningKit) throw new Error('개발 계획 표시를 불러오지 못했어요. 다시 시도해 주세요.');
+                        window.JebrisPlanningKit.render(column, proposal.planningKit);
+                    }
                     addProposalDecision(column, proposal, activeComparisonKey);
                     columns.appendChild(column);
                     return { list: steps, items: items, finished: finished };
@@ -184,7 +188,9 @@
             submit.addEventListener('click', function () {
                 if (comparison.hidden || activeComparisonKey !== key || !hasPreparationButton(key)) return;
                 var decision = actions.find(function (action) { return action[0] === choices.value; });
-                if (!decision || !window.confirm(proposal.title + ' · ' + decision[1] + ' 결정을 제출할까요?')) return;
+                var consent = decision && decision[0] === 'approve' && window.JebrisPlanningKit
+                    ? window.JebrisPlanningKit.approvalNote(proposal.planningKit) : '';
+                if (!decision || !window.confirm(proposal.title + ' · ' + decision[1] + ' 결정을 제출할까요?' + (consent ? '\n' + consent : ''))) return;
                 choices.disabled = submit.disabled = true;
                 note.textContent = '결정을 기록하고 있어요.';
                 postAction(preparationApi, { view: 'decision', proposalId: proposal.proposalId,

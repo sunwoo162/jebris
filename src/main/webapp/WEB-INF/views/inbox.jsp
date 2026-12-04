@@ -28,6 +28,7 @@
 <script src="<%= H.e(ctx) %>/js/gestures.js" defer></script>
 <script src="<%= H.e(ctx) %>/js/comparison-input.js" defer></script>
 <script src="<%= H.e(ctx) %>/js/inbox-preparation.js" defer></script>
+<script src="<%= H.e(ctx) %>/js/planning-kit.js" defer></script>
 <script src="<%= H.e(ctx) %>/js/inbox-push.js" defer></script>
 <script src="<%= H.e(ctx) %>/js/poster-links.js" defer></script>
 <script src="<%= H.e(ctx) %>/js/vision.js" type="module"></script>

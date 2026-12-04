@@ -223,10 +223,12 @@ public final class PreparationClient {
         }
         var context = new ComparisonContext(revision, comparisonText(draft.get("role")),
                 comparisonText(draft.get("goal")), comparisonText(draft.get("currentApproach")));
-        return new ComparisonDraft(context, Map.of("proposalId", proposalId, "version", version, "digest", digest, "title", comparisonText(selected.get("title")),
+        Map<String,Object> details = new java.util.LinkedHashMap<>(Map.of("proposalId", proposalId, "version", version, "digest", digest, "title", comparisonText(selected.get("title")),
                 "tradeoffs", comparisonText(selected.get("tradeoffs")), "steps", List.copyOf(descriptions),
                 "evidence", comparisonEvidence(draft.get("evidence")),
                 "assumptions", comparisonTexts(draft.get("assumptions"))));
+        if (draft.containsKey("planningKit")) details.put("planningKit",PlanningKit.project(draft.get("planningKit")));
+        return new ComparisonDraft(context,Map.copyOf(details));
     }
 
     private static List<Map<String, Object>> comparisonEvidence(Object value) {
