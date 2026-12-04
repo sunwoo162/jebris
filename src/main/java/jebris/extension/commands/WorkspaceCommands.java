@@ -71,7 +71,7 @@ public final class WorkspaceCommands {
     Map<String,Object> p=id==null||clock.millis()-state.comparedAt>300000?null:state.proposals.get(id);if(p==null)return result("먼저 이 대화에서 기획안을 비교하고 PRP 식별자 하나를 선택해 주세요.");String decision=decision(lower);if(decision==null)return result("승인/보완/반려/보류 중 결정 하나를 명확히 말씀해 주세요.");
     state.pending=new Pending(command,Map.of("proposalId",id,"version",p.get("version"),"digest",p.get("digest"),"decision",decision),clock.millis()+300000);state.uncertain=false;
     return result(id+" · "+clip(p.get("title"),80)+" · 기획안 v"+p.get("version")+" · "+label(decision)+" 결정을 기록할까요?"+(decision.equals("approve")&&p.containsKey("planningKit")?" 승인은 프로젝트 자동 생성에 동의하는 결정이며 운영 활성화 전에는 생성하지 않아요.":"")+" 실행하려면 확인, 취소하려면 취소라고 말씀해 주세요.");}
-   if(command.equals("team.scrum_draft")){String id=one(text,"(?<![A-Za-z0-9_-])(?:PRJ|PROJECT)-[A-Za-z0-9_-]{1,71}(?![A-Za-z0-9_-])");if(id==null)return result("스크럼을 확인할 프로젝트 식별자 하나를 알려 주세요.");return result(shorten((String)call(command,member,Map.of("projectId",id)).get("summary")));}
+   if(command.equals("team.scrum_draft")){String id=one(text,"(?<![A-Za-z0-9_-])(?:PRJ|PROJECT)-[A-Za-z0-9_-]{1,71}(?![A-Za-z0-9_-])");if(id==null)return result("스크럼을 확인할 프로젝트 식별자 하나를 알려 주세요.");var draft=call(command,member,Map.of("projectId",id));return Optional.of(new Answer(shorten((String)draft.get("summary")),draft.containsKey("card")?cast(draft.get("card")):Map.of()));}
    return result(shorten((String)call(command,member,Map.of()).get("summary")));
   }catch(Exception e){return result("워크스페이스 명령을 지금 처리하지 못했어요. 연결과 최신 기록을 확인한 뒤 같은 명령을 다시 요청해 주세요.");}
   finally{synchronized(state){state.busy=false;state.touched=clock.millis();}}

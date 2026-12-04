@@ -23,7 +23,7 @@ public final class TestContractsTest {
                     .filter(command -> expected.get("name").equals(command.get("name"))).findFirst().orElseThrow();
             for (String key : expected.keySet()) if (!expected.get(key).equals(match.get(key))) throw new AssertionError("shared catalog drift: " + key);
         }
-        for (String fixture : List.of("fixtures/valid/opportunity/revision-1.json", "fixtures/valid/planning-kit/d26.json")) {
+        for (String fixture : List.of("fixtures/valid/opportunity/revision-1.json", "fixtures/valid/planning-kit/d26.json", "fixtures/valid/command-io/scrum-result.json")) {
             if (!json(bundled.resolve(fixture)).equals(json(actual.resolve(fixture)))) throw new AssertionError("shared fixture drift: " + fixture);
         }
         System.out.println("TestContractsTest passed (pinned standalone fixtures; shared-source parity=" + !bundled.equals(actual) + ")");

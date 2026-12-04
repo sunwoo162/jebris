@@ -13,3 +13,12 @@ const evidence={kind:'ai-usage-evidence',projectId:'PRJ-fixture',items:[],totals
 assert.equal(window.JebrisWorkspaceCommands.render(evidenceRoot,evidence),true);
 const evidenceText=flat(evidenceRoot);for(const expected of ['AI 사용 증빙','ART-fixture','미확인','sha256:','규정 원문','사람 검토','제출 승인'])assert.ok(evidenceText.includes(expected),expected);
 console.log('ok AI evidence uses text nodes and preserves unknown/manual review labels');
+
+const scrumRoot=new Element('div');
+const scrum={kind:'scrum-draft',projectId:'PRJ-fixture',date:'2026-12-04',sourceDate:'2026-12-03',generatedWithAi:false,truncated:true,did:[{text:'GitHub commit 기록',citations:[{activityId:'commit-fixture',url:'https://example.invalid/<img onerror=evil>'}]}]};
+assert.equal(window.JebrisWorkspaceCommands.render(scrumRoot,scrum),true);
+for(const expected of ['스크럼 초안','2026-12-04','2026-12-03','KST','일부','저장','AI','commit-fixture','https://example.invalid/<img onerror=evil>'])assert.ok(flat(scrumRoot).includes(expected),expected);
+function all(e){return [e,...e.children.flatMap(all)];}
+assert.equal(all(scrumRoot).filter(e=>['a','img','script','button','form'].includes(e.tagName)).length,0,'evidence text has no active links or effects');
+const emptyRoot=new Element('div');assert.equal(window.JebrisWorkspaceCommands.render(emptyRoot,{...scrum,truncated:false,did:[]}),true);assert.ok(flat(emptyRoot).includes('기록된 활동이 없어요'));
+console.log('ok dated scrum evidence card preserves complete citations, empty and partial labels using text nodes');

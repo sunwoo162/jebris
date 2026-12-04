@@ -11,8 +11,8 @@ const commands = catalog.commands.filter(command => names.has(command.name)).map
 if (commands.length !== names.size) throw Error('Missing consumed command');
 function write(relative, value) { const path = resolve(root, relative); mkdirSync(dirname(path),{recursive:true}); writeFileSync(path,JSON.stringify(value,null,2)+'\n'); }
 write('commands/catalog.json',{schemaVersion:catalog.schemaVersion,commands});
-for (const fixture of ['fixtures/valid/opportunity/revision-1.json','fixtures/valid/planning-kit/d26.json']) {
+for (const fixture of ['fixtures/valid/opportunity/revision-1.json','fixtures/valid/planning-kit/d26.json','fixtures/valid/command-io/scrum-result.json']) {
   const target = resolve(root,fixture); mkdirSync(dirname(target),{recursive:true}); copyFileSync(resolve(source,fixture),target);
 }
-write('provenance.json',{repository:'https://github.com/guinyoon/career-on',commit,sourceDirectory:'contracts/v1',catalogProjection:keys,fixtures:['fixtures/valid/opportunity/revision-1.json','fixtures/valid/planning-kit/d26.json']});
-console.log('Updated nine-command test projection and two synthetic fixtures; no runtime contract configuration changed');
+write('provenance.json',{repository:'https://github.com/guinyoon/career-on',commit,sourceDirectory:'contracts/v1',catalogProjection:keys,fixtures:['fixtures/valid/opportunity/revision-1.json','fixtures/valid/planning-kit/d26.json','fixtures/valid/command-io/scrum-result.json']});
+console.log('Updated nine-command test projection and three synthetic fixtures; no runtime contract configuration changed');

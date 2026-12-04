@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/guinyoon/career-on",
-  "commit": "eed7e9cc7a5149982f5f80e0f52d797820e21bac",
+  "commit": "6e46fb4136068e3f8a82a8cac98391c8807388c8",
   "sourceDirectory": "contracts/v1",
   "catalogProjection": [
     "name",
@@ -12,6 +12,7 @@
   ],
   "fixtures": [
     "fixtures/valid/opportunity/revision-1.json",
-    "fixtures/valid/planning-kit/d26.json"
+    "fixtures/valid/planning-kit/d26.json",
+    "fixtures/valid/command-io/scrum-result.json"
   ]
 }

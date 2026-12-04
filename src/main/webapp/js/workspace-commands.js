@@ -18,6 +18,16 @@
   parent.appendChild(section);return true;
  }
  function render(parent,card){
+  if(card&&card.kind==='scrum-draft'){
+   var section=el('section');section.className='workspace-command-scrum';section.style.overflowWrap='anywhere';
+   section.appendChild(el('h3','스크럼 초안 · '+card.projectId));
+   section.appendChild(el('p','작성일 '+card.date+' · 활동 출처일 '+card.sourceDate+' (KST)'));
+   section.appendChild(el('p','저장/발송 전 초안이에요. AI를 사용하지 않고 기록된 활동으로 만들었어요.'));
+   if(card.truncated)section.appendChild(el('p','일부 기록만 표시했어요. 전체 활동을 확인한 뒤 직접 보완해 주세요.'));
+   if(!card.did.length)section.appendChild(el('p','해당 기간에 기록된 활동이 없어요. 직접 한 일을 확인해 주세요.'));
+   card.did.forEach(function(line){var article=el('article');article.appendChild(el('h4',line.text));list(article,'활동 근거',line.citations,function(ref){return ref.activityId+' · '+ref.url;});section.appendChild(article);});
+   parent.appendChild(section);return true;
+  }
   if(card&&card.kind==='ai-usage-evidence')return renderEvidence(parent,card);
   if(!card||card.kind!=='proposal-comparison'||!Array.isArray(card.proposals)||card.proposals.length<2||card.proposals.length>3)return false;
   var section=el('section');section.className='workspace-command-comparison';section.style.overflowWrap='anywhere';section.appendChild(el('h3','기획안 비교'));section.appendChild(el('p',card.goal));section.appendChild(el('p',card.currentApproach));

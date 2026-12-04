@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "command": "team.scrum_draft",
+  "direction": "result",
+  "value": {
+    "schemaVersion": 1,
+    "projectId": "PRJ-fixture",
+    "actorRef": "opaque:actor-a",
+    "date": "2026-12-04",
+    "sourceDate": "2026-12-03",
+    "did": [
+      {"text": "GitHub commit 기록", "citations": [{"activityId": "commit-fixture", "url": "https://example.invalid/commit-fixture"}]},
+      {"text": "GitHub pr 기록", "citations": [{"activityId": "pr-fixture", "url": "https://example.invalid/pr-fixture"}]},
+      {"text": "Figma design_version 기록", "citations": [{"activityId": "design-fixture", "url": "https://example.invalid/design-fixture"}]}
+    ],
+    "generatedWithAi": false,
+    "truncated": false
+  }
+}
