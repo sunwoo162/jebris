@@ -68,6 +68,8 @@ public final class ExtensionRouter {
     public Optional<String> answer(String text, long memberId) {
         Optional<Route> match = match(normalize(text));
         if (match.isEmpty()) {
+            // Known workspace intents stay local even when manifests are disabled or unavailable.
+            if (DevlogIntent.recognizes(normalize(text))) return Optional.of(unavailable("개발 기록"));
             return Optional.empty();
         }
         Route route = match.get();
@@ -97,7 +99,11 @@ public final class ExtensionRouter {
     }
 
     private static String unavailable(ExtensionManifest manifest) {
-        return manifest.displayName() + " 기능을 지금 불러오지 못했어요.";
+        return unavailable(manifest.displayName());
+    }
+
+    private static String unavailable(String displayName) {
+        return displayName + " 기능을 지금 불러오지 못했어요. 연결 설정을 확인한 뒤 같은 명령을 다시 요청해 주세요.";
     }
 
     private Optional<Route> match(String text) {

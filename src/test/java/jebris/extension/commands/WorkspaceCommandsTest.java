@@ -14,7 +14,7 @@ import jebris.util.Json;
 public final class WorkspaceCommandsTest {
  static final String OPP="OPP-fixture",PRP="PRP-"+"a".repeat(40),REF="PRQ-fixture01",DIGEST="sha256:"+"b".repeat(64);
  static final class Time extends Clock{long now=1000;public ZoneId getZone(){return ZoneId.of("UTC");}public Clock withZone(ZoneId zone){return this;}public Instant instant(){return Instant.ofEpochMilli(now);}}
- static WorkspaceCatalog catalog(){return WorkspaceCatalog.load(Path.of(System.getenv("JEBRIS_CONTRACTS_DIR"),"commands","catalog.json"));}
+ static WorkspaceCatalog catalog(){return WorkspaceCatalog.load(Path.of(jebris.testutil.TestContracts.root().toString(),"commands","catalog.json"));}
  static Map<String,Object> reply(String command){return switch(command){case "opportunity.get"->Map.of("title","합성 대회","revision",1L,"ready",true);case "prep.request"->Map.of("requestId",REF);case "proposal.list"->Map.of("proposals",List.of(Map.of("proposalId",PRP,"version",1L,"digest",DIGEST,"title","합성 기획","tradeoffs","비교 근거","planningKit",Map.of())));default->Map.of("summary","합성 읽기", "createdTaskIds",List.of());};}
  static void check(boolean x,String reason){if(!x)throw new AssertionError(reason);}
  public static void main(String[] args)throws Exception{
@@ -48,7 +48,7 @@ public final class WorkspaceCommandsTest {
   }
  }
  static void catalogDrift()throws Exception{
-  Path source=Path.of(System.getenv("JEBRIS_CONTRACTS_DIR"),"commands","catalog.json"),temp=Files.createTempFile("workspace-catalog-",".json");
+  Path source=Path.of(jebris.testutil.TestContracts.root().toString(),"commands","catalog.json"),temp=Files.createTempFile("workspace-catalog-",".json");
   try{Map<String,Object> root=Json.asMap(Json.parse(Files.readString(source)));for(Object o:(List<?>)root.get("commands")){Map<String,Object> c=Json.asMap(o);if("prep.request".equals(c.get("name")))c.put("confirmation","none");}Files.writeString(temp,Json.stringify(root));try{WorkspaceCatalog.load(temp);throw new AssertionError("catalog write confirmation drift accepted");}catch(IllegalArgumentException expected){}}
   finally{Files.deleteIfExists(temp);}
  }

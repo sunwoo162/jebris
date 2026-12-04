@@ -23,7 +23,7 @@ public final class WorkspaceCommandGatewayTest {
  static CompletableFuture<ExtensionTransport.Response> json(Object value){return CompletableFuture.completedFuture(new ExtensionTransport.Response(200,Json.stringify(value)));}
  public static void main(String[] args)throws Exception{
   List<HttpRequest> calls=new ArrayList<>();
-  Map<String,Object> op=Json.asMap(Json.parse(Files.readString(Path.of(System.getenv("JEBRIS_CONTRACTS_DIR"),"fixtures","valid","opportunity","revision-1.json"))));
+  Map<String,Object> op=Json.asMap(Json.parse(Files.readString(Path.of(jebris.testutil.TestContracts.root().toString(),"fixtures","valid","opportunity","revision-1.json"))));
   var gateway=make(calls,COMPANY,r->{String path=r.uri().getPath();if(path.equals("/api/company/readiness"))return json(Map.of("organization",Map.of("registered",3,"active",2),"operations",Map.of("queued",4,"running",1),"productionReady",false));if(path.endsWith("scrum-draft"))return json(Map.of("schemaVersion",1,"projectId","PRJ-fixture","actorRef",ACTOR,"date","2026-12-04","generatedWithAi",false,"did",List.of(Map.of("text","합성 공개 활동"))));if(path.equals("/v1/opportunities"))return json(Map.of("schemaVersion",1,"items",List.of(op)));return json(op);});
   check(gateway.call("opportunity.search",7,Map.of()).join().get("summary").toString().contains("OPP-1"),"actual opportunity projection");
   check(calls.get(0).uri().toString().equals("https://backend.invalid/v1/opportunities?state=open&limit=5"),"fixed query");check(calls.get(0).headers().firstValue("Authorization").orElseThrow().equals("Bearer "+TOKEN),"service token");

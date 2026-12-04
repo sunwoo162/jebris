@@ -25,7 +25,9 @@ public class ExtensionRouterTest {
             };
             ExtensionRouter disabled = ExtensionRouter.configured(Map.of(
                     "JEBRIS_EXTENSION_USER_REFS_FILE", fixture.toString())::get, fakeTransport);
-            check(disabled.answer("PR", 52).isEmpty() && intents.isEmpty(), "disabled by default");
+            check(disabled.answer("PR", 52).orElseThrow().contains("같은 명령을 다시 요청") && intents.isEmpty(), "disabled by default");
+            check(disabled.answer("preview the schedule", 52).isEmpty(), "disabled devlog keeps unrelated requests personal");
+            for (String query : List.of("커밋", "devlog.pr_summary", "이번 주 팀 활동")) check(disabled.answer(query, 52).orElseThrow().contains("같은 명령을 다시 요청"), "disabled known commands stay local");
             ExtensionRouter enabled = ExtensionRouter.configured(Map.of(
                     "JEBRIS_EXTENSIONS_ENABLED", "true", "JEBRIS_EXTENSION_DIR", "extensions",
                     "JEBRIS_EXTENSION_USER_REFS_FILE", fixture.toString())::get, fakeTransport);

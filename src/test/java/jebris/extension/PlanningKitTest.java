@@ -8,7 +8,7 @@ import jebris.util.Json;
 
 public final class PlanningKitTest {
     public static void main(String[] args) throws Exception {
-        String root = System.getenv("JEBRIS_CONTRACTS_DIR");
+        String root = jebris.testutil.TestContracts.root().toString();
         if (root == null) throw new AssertionError("shared D26 fixture directory required");
         Map<String,Object> fixture = Json.asMap(Json.parse(Files.readString(Path.of(root,"fixtures/valid/planning-kit/d26.json"))));
         Map<String,Object> kit = PlanningKit.project(fixture);

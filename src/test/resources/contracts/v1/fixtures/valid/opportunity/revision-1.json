@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "opportunityId": "OPP-1",
+  "revision": 1,
+  "state": "open",
+  "category": "scholarship",
+  "title": "합성 장학금 공고",
+  "sourceRefs": [
+    {
+      "kind": "official",
+      "url": "https://example.org/opportunities/1",
+      "checkedAt": "2026-12-02T09:00:00+09:00"
+    }
+  ],
+  "observedAt": "2026-12-02T09:00:00+09:00",
+  "verifiedAt": "2026-12-02T09:00:00+09:00",
+  "eligibility": [
+    {
+      "condition": "school_level",
+      "value": "high_school",
+      "verification": "verified",
+      "evidenceRefs": [
+        "ev:official-1"
+      ]
+    },
+    {
+      "condition": "team_size_max",
+      "value": null,
+      "verification": "unknown",
+      "evidenceRefs": []
+    }
+  ],
+  "deadlines": [
+    {
+      "deadlineId": "DL-school_nomination",
+      "type": "school_nomination",
+      "date": "2026-12-14",
+      "datetime": null,
+      "timezone": "Asia/Seoul",
+      "precision": "date",
+      "evidenceRefs": [
+        "ev:official-1"
+      ],
+      "state": "confirmed",
+      "changedAtRevision": 1
+    },
+    {
+      "deadlineId": "DL-application",
+      "type": "application",
+      "date": "2026-12-20",
+      "datetime": null,
+      "timezone": "Asia/Seoul",
+      "precision": "date",
+      "evidenceRefs": [
+        "ev:official-1"
+      ],
+      "state": "confirmed",
+      "changedAtRevision": 1
+    }
+  ],
+  "revisionReason": "initial",
+  "updatedAt": "2026-12-02T09:00:00+09:00"
+}

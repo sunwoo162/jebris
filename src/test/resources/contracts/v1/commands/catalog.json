@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "commands": [
+    {
+      "name": "opportunity.get",
+      "scopes": [
+        "opportunity:read"
+      ],
+      "transport": {
+        "method": "GET",
+        "path": "/v1/opportunities/{opportunityId}",
+        "service": "careeron",
+        "authentication": "v1-service-token"
+      },
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "implemented"
+    },
+    {
+      "name": "opportunity.search",
+      "scopes": [
+        "opportunity:read"
+      ],
+      "transport": {
+        "method": "GET",
+        "path": "/v1/opportunities",
+        "service": "careeron",
+        "authentication": "v1-service-token"
+      },
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "implemented"
+    },
+    {
+      "name": "proposal.get",
+      "scopes": [
+        "proposal:read"
+      ],
+      "transport": {
+        "method": "GET",
+        "path": "/v1/proposals/{proposalId}",
+        "service": "careeron",
+        "authentication": "v1-service-token"
+      },
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "implemented"
+    },
+    {
+      "name": "prep.request",
+      "scopes": [
+        "prep:write"
+      ],
+      "transport": {
+        "method": "POST",
+        "path": "/v1/prep-requests",
+        "service": "careeron",
+        "authentication": "v1-service-token"
+      },
+      "confirmation": "required",
+      "effect": "write",
+      "availability": "implemented"
+    },
+    {
+      "name": "proposal.list",
+      "scopes": [
+        "prep:write"
+      ],
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "GET",
+        "path": "/v1/prep-requests/{requestId}"
+      },
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "implemented"
+    },
+    {
+      "name": "proposal.decide",
+      "scopes": [
+        "decision:write"
+      ],
+      "transport": {
+        "method": "POST",
+        "path": "/v1/decisions",
+        "service": "careeron",
+        "authentication": "v1-service-token"
+      },
+      "confirmation": "required",
+      "effect": "write",
+      "availability": "implemented"
+    },
+    {
+      "name": "team.scrum_draft",
+      "scopes": [
+        "activity:read"
+      ],
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "GET",
+        "path": "/v1/projects/{projectId}/scrum-draft"
+      },
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "backend_only"
+    },
+    {
+      "name": "company.status",
+      "scopes": [
+        "work:read"
+      ],
+      "transport": {
+        "service": "careeron",
+        "authentication": "enterprise-token",
+        "method": "GET",
+        "path": "/api/company/readiness"
+      },
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "backend_only"
+    }
+  ]
+}

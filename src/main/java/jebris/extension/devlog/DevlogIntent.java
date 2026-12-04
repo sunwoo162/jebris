@@ -22,6 +22,13 @@ public final class DevlogIntent {
         return null;
     }
 
+    /** Recognize disabled commands without changing enabled manifest/longest-keyword routing priority. */
+    public static boolean recognizes(String text) {
+        String value = text == null ? "" : text.strip().toLowerCase(Locale.ROOT);
+        return match(value) != null
+                || value.matches("devlog\\.(pr_summary|team_activity|progress|design_changes|remaining|ci_status)")
+                || Pattern.compile("(?<![a-z0-9_])pr(?![a-z0-9_])|커밋").matcher(value).find();
+    }
     public static Map<String, String> slots(String text) {
         Matcher matcher = PROJECT.matcher(text == null ? "" : text);
         if (!matcher.find()) return Map.of();

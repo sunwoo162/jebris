@@ -39,7 +39,7 @@ public final class WorkspaceCommands {
    state=sessions.get(key);
    if(command==null&&(!(confirm||cancel)||state==null||state.pending==null))return Optional.empty();
    if(member<=0||session==null||session.isBlank()||session.length()>160)return result("로그인한 대화에서 다시 요청해 주세요.");
-   if(catalog==null||port==null)return result("워크스페이스 명령을 지금 사용할 수 없어요.");
+   if(catalog==null||port==null)return result("워크스페이스 명령을 지금 사용할 수 없어요. 연결 설정을 확인한 뒤 같은 명령을 다시 요청해 주세요.");
    if(state==null){sessions.entrySet().removeIf(e->!e.getValue().busy&&!e.getValue().uncertain&&clock.millis()-e.getValue().touched>300000);if(sessions.size()>=256)return result("워크스페이스 확인 요청이 많아요. 잠시 후 다시 요청해 주세요.");state=new State();state.touched=clock.millis();sessions.put(key,state);}
    synchronized(state){if(state.busy)return result("이전 워크스페이스 요청을 처리하고 있어요.");state.busy=true;}
   }
@@ -65,7 +65,7 @@ public final class WorkspaceCommands {
     return result(id+" · "+clip(p.get("title"),80)+" · 기획안 v"+p.get("version")+" · "+label(decision)+" 결정을 기록할까요?"+(decision.equals("approve")&&p.containsKey("planningKit")?" 승인은 프로젝트 자동 생성에 동의하는 결정이며 운영 활성화 전에는 생성하지 않아요.":"")+" 실행하려면 확인, 취소하려면 취소라고 말씀해 주세요.");}
    if(command.equals("team.scrum_draft")){String id=one(text,"(?<![A-Za-z0-9_-])(?:PRJ|PROJECT)-[A-Za-z0-9_-]{1,71}(?![A-Za-z0-9_-])");if(id==null)return result("스크럼을 확인할 프로젝트 식별자 하나를 알려 주세요.");return result(shorten((String)call(command,member,Map.of("projectId",id)).get("summary")));}
    return result(shorten((String)call(command,member,Map.of()).get("summary")));
-  }catch(Exception e){return result("워크스페이스 명령을 지금 처리하지 못했어요. 연결과 최신 기록을 확인해 주세요.");}
+  }catch(Exception e){return result("워크스페이스 명령을 지금 처리하지 못했어요. 연결과 최신 기록을 확인한 뒤 같은 명령을 다시 요청해 주세요.");}
   finally{synchronized(state){state.busy=false;state.touched=clock.millis();}}
  }
  private static String decisionReceipt(Map<String,Object> receipt){

@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/guinyoon/career-on",
+  "commit": "dc68d87b33d19010aaff462b3401ab72e4783085",
+  "sourceDirectory": "contracts/v1",
+  "catalogProjection": [
+    "name",
+    "scopes",
+    "transport",
+    "confirmation",
+    "effect",
+    "availability"
+  ],
+  "fixtures": [
+    "fixtures/valid/opportunity/revision-1.json",
+    "fixtures/valid/planning-kit/d26.json"
+  ]
+}

@@ -23,7 +23,7 @@ public class AssistantExtensionTest {
     private static final String INTENT = "devlog.pr_summary";
     private static final String USER_REF = "usr_synthetic-test";
     private static final String SPEECH = "검토 대기 중인 PR이 있어요.";
-    private static final String UNAVAILABLE = "개발 기록 기능을 지금 불러오지 못했어요.";
+    private static final String UNAVAILABLE = "개발 기록 기능을 지금 불러오지 못했어요. 연결 설정을 확인한 뒤 같은 명령을 다시 요청해 주세요.";
 
     public static void main(String[] args) throws Exception {
         checkWorkspaceCoreIsolation();
@@ -88,7 +88,7 @@ public class AssistantExtensionTest {
 
     private static void checkWorkspaceCoreIsolation(){
         ExtensionRouter none=new ExtensionRouter(List.of(),id->null,(target,body)->{throw new AssertionError("no legacy extension call");});
-        WorkspaceCatalog catalog=WorkspaceCatalog.load(Path.of(System.getenv("JEBRIS_CONTRACTS_DIR"),"commands","catalog.json"));
+        WorkspaceCatalog catalog=WorkspaceCatalog.load(Path.of(jebris.testutil.TestContracts.root().toString(),"commands","catalog.json"));
         WorkspaceCommands commands=new WorkspaceCommands(catalog,(c,m,i)->CompletableFuture.failedFuture(new IllegalStateException("synthetic backend offline")),java.time.Clock.systemUTC());
         Fixture f=new Fixture(none,commands);
         check(f.assistant.handle(f.member,"공고 찾아줘",true,"server-session").getAnswer().contains("처리하지 못"),"matched workspace failure remains local");f.expectNoCoreCalls();f.checkCoreSchedule();
