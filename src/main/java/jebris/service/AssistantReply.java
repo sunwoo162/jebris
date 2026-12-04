@@ -13,6 +13,7 @@ public class AssistantReply {
     private String ttsError;
     private boolean scheduleChanged;
     private String error;
+    private Map<String,Object> workspaceCard;
 
     public static AssistantReply fail(String message) {
         AssistantReply r = new AssistantReply();
@@ -32,8 +33,11 @@ public class AssistantReply {
         map.put("ttsError", ttsError);
         map.put("scheduleChanged", scheduleChanged);
         map.put("error", error);
+        if(workspaceCard!=null&&!workspaceCard.isEmpty())map.put("workspace",workspaceCard);
         return map;
     }
+
+    public void setWorkspaceCard(Map<String,Object> card){workspaceCard=Map.copyOf(card);}
 
     public boolean isOk() { return ok; }
     public String getAnswer() { return answer; }

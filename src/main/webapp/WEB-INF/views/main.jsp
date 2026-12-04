@@ -17,6 +17,8 @@
 <script src="<%= ctx %>/js/holo.js" defer></script>
 <script src="<%= ctx %>/js/commands-core.js" defer></script>
 <script src="<%= ctx %>/js/commands.js" defer></script>
+<script src="<%= ctx %>/js/planning-kit.js" defer></script>
+<script src="<%= ctx %>/js/workspace-commands.js" defer></script>
 <script src="<%= ctx %>/js/jarvis.js" defer></script>
 <script src="<%= ctx %>/js/briefing.js" defer></script>
 <script type="module" src="<%= ctx %>/js/vision.js"></script>

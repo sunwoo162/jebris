@@ -16,6 +16,8 @@ import jebris.dto.ChatLog;
 import jebris.dto.Member;
 import jebris.dto.Schedule;
 import jebris.extension.ExtensionRouter;
+import jebris.extension.WorkspaceCommandGateway;
+import jebris.extension.commands.WorkspaceCommands;
 import jebris.util.Json;
 
 /**
@@ -35,15 +37,21 @@ public class AssistantService {
     private static final int HISTORY_COUNT = 6;
 
     private final ExtensionRouter extensions;
+    private final WorkspaceCommands workspace;
     private final JebService jeb;
     private final ScheduleDAO scheduleDAO;
     private final ChatLogDAO chatLogDAO;
 
     public AssistantService() {
-        this(ExtensionRouter.configured(), new JebService(), new ScheduleDAO(), new ChatLogDAO());
+        this(ExtensionRouter.configured(), new JebService(), new ScheduleDAO(), new ChatLogDAO(), WorkspaceCommandGateway.configured());
     }
 
     AssistantService(ExtensionRouter extensions, JebService jeb, ScheduleDAO scheduleDAO, ChatLogDAO chatLogDAO) {
+        this(extensions,jeb,scheduleDAO,chatLogDAO,WorkspaceCommands.disabled());
+    }
+
+    AssistantService(ExtensionRouter extensions,JebService jeb,ScheduleDAO scheduleDAO,ChatLogDAO chatLogDAO,WorkspaceCommands workspace){
+        this.workspace=workspace;
         this.extensions = extensions;
         this.jeb = jeb;
         this.scheduleDAO = scheduleDAO;
@@ -51,6 +59,12 @@ public class AssistantService {
     }
 
     public AssistantReply handle(Member member, String text, boolean wantVoice) {
+        return handle(member,text,wantVoice,null);
+    }
+
+    public AssistantReply handle(Member member,String text,boolean wantVoice,String serverSessionId){
+        var commandAnswer=workspace.answerDetailed(text,member.getMemberId(),serverSessionId);
+        if(commandAnswer.isPresent()){AssistantReply reply=new AssistantReply();reply.setAnswer(commandAnswer.get().speech());reply.setWorkspaceCard(commandAnswer.get().card());return reply;}
         var extensionAnswer = extensions.answer(text, member.getMemberId());
         if (extensionAnswer.isPresent()) {
             // 확장 답변을 외부 음성 합성이나 이후 LLM 대화 기록으로 보내지 않는다.

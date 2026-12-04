@@ -97,6 +97,7 @@ public final class WebSecuritySourceTest {
                 "LoginServlet uses LoginAttemptLimiter");
         String chat = read(JAVA.resolve("controller/ChatApiServlet.java"));
         check(chat.contains("X-Request-Id") && chat.contains(".execute("), "ChatApiServlet uses IdempotencyCache");
+        check(chat.contains("+ sessionKey") && chat.contains("wantVoice, sessionKey"), "chat confirmation and reply fingerprint bind server session");
     }
 
     private static List<Path> files(Path root, String... suffixes) throws IOException {

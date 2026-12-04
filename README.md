@@ -151,3 +151,19 @@ Tomcat 9 이하는 `javax.servlet`을 써요.
 1. 모든 Java 파일에서 `jakarta.servlet` → `javax.servlet` 으로 바꾸기 (Eclipse `Search > File...`의 Replace)
 2. `error.jsp`의 `jakarta.servlet.error.status_code` → `javax.servlet.error.status_code`
 3. `web.xml` 첫 부분을 Servlet 4.0 형식(`http://xmlns.jcp.org/xml/ns/javaee`, version="4.0")으로 바꾸기
+
+## 워크스페이스 대화 명령 (J-1)
+
+기본 비활성입니다. 연결 설정이 없거나 장애가 나면 대화에서 사용할 수 없다고 안내하며, 개인 일정·대화 경로는 계속 동작합니다. AI 의도 판단은 추가하지 않았고 기존 devlog manifest 경로를 유지합니다. `opportunity.get`은 준비 전 최신 공고 확인에, `proposal.get`은 기존 비교 클라이언트 내부 조회에 사용합니다. 별도 직접 조회 명령은 제공하지 않습니다. portfolio 명령은 Studio 연결 검증까지 사용할 수 없습니다.
+
+승인된 운영 설정에서만 다음 서버 환경을 구성합니다. 이 문서는 운영 활성화 승인이 아닙니다.
+
+- `JEBRIS_WORKSPACE_COMMANDS_ENABLED=true`, `JEBRIS_WORKSPACE_COMMAND_CATALOG`: 검수한 W-3 `contracts/v1/commands/catalog.json`의 절대 경로.
+- `CAREERON_API`: 기존 HTTPS `/v1` 백엔드. `JEBRIS_CAREERON_SERVICE_TOKEN`은 필요한 `opportunity:read`, `prep:write`, `proposal:read`, `decision:write`, `activity:read` 범위만 부여합니다.
+- `JEBRIS_EXTENSION_USER_REFS_FILE`: 기존 `회원번호=usr_식별자` 연결. 대화·프로필·일정 원문은 전송하지 않습니다.
+- `JEBRIS_WORKSPACE_SCRUM_ACTOR_REFS_FILE`: 별도 승인된 `회원번호=opaque:actor-a` 형식의 활동 actor 연결. `gh:octocat` 같은 계약 식별자를 허용하며 연락처·중복·잘못된 파일은 연결하지 않습니다. 백엔드의 해당 principal·project·actor grant도 필요합니다.
+- `JEBRIS_WORKSPACE_COMPANY_READ_TOKEN`, `JEBRIS_WORKSPACE_COMPANY_USER_REFS_FILE`: 회사 `work:read` 전용 Enterprise 토큰과 명시적 회원 연결. v1 토큰과 같은 토큰은 거부합니다.
+
+예: `공고 찾아줘` → `OPP-… 준비해` → `확인` → `기획안 보여줘 PRQ-…` → `1번 기획안 보완` 또는 `1번 기획안 승인` → `확인`. 반려·보류도 같은 방식입니다. 확인은 같은 로그인 세션·회원에서 5분 안에만 유효합니다. 결과가 불명확하면 자동 재전송하지 않으며 `다시 확인`만 기존 입력과 멱등 키를 재사용합니다. 새로고침·로그아웃·서버 재시작 뒤에는 포털 원장을 먼저 확인하세요. 결정 응답은 생성된 업무 식별자 또는 업무 연결 대기 영수증을 보여 줍니다.
+
+`스크럼 초안 PRJ-…`, `회사 현황`도 규칙으로 선택합니다. 스크럼 요약의 출처 날짜·인용·부분 결과 표시 개선은 후속 검토 항목입니다. 실제 Tomcat·Oracle·연결 자격·마이크/브라우저 연동 검수는 합성 테스트 범위 밖입니다.

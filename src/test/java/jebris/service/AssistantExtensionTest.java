@@ -15,6 +15,8 @@ import jebris.dto.Member;
 import jebris.dto.Schedule;
 import jebris.extension.ExtensionManifest;
 import jebris.extension.ExtensionRouter;
+import jebris.extension.commands.WorkspaceCommands;
+import jebris.extension.commands.WorkspaceCatalog;
 import jebris.util.Json;
 
 public class AssistantExtensionTest {
@@ -24,6 +26,7 @@ public class AssistantExtensionTest {
     private static final String UNAVAILABLE = "개발 기록 기능을 지금 불러오지 못했어요.";
 
     public static void main(String[] args) throws Exception {
+        checkWorkspaceCoreIsolation();
         String manifestJson = Files.readString(Path.of("extensions/devlog.json"));
         ExtensionManifest manifest = ExtensionManifest.parse("devlog.json", manifestJson);
         String valid = Json.stringify(Map.of("schemaVersion", 1, "intent", INTENT, "speech", SPEECH));
@@ -81,6 +84,14 @@ public class AssistantExtensionTest {
         check(millis >= 2500 && millis < 3500, "3000 ms timeout, actual " + millis + " ms");
         check(pending.isCancelled(), "cancel timed-out exchange");
         System.out.println("AssistantExtensionTest passed (20 matched routes, 0 matched model calls)");
+    }
+
+    private static void checkWorkspaceCoreIsolation(){
+        ExtensionRouter none=new ExtensionRouter(List.of(),id->null,(target,body)->{throw new AssertionError("no legacy extension call");});
+        WorkspaceCatalog catalog=WorkspaceCatalog.load(Path.of(System.getenv("JEBRIS_CONTRACTS_DIR"),"commands","catalog.json"));
+        WorkspaceCommands commands=new WorkspaceCommands(catalog,(c,m,i)->CompletableFuture.failedFuture(new IllegalStateException("synthetic backend offline")),java.time.Clock.systemUTC());
+        Fixture f=new Fixture(none,commands);
+        check(f.assistant.handle(f.member,"공고 찾아줘",true,"server-session").getAnswer().contains("처리하지 못"),"matched workspace failure remains local");f.expectNoCoreCalls();f.checkCoreSchedule();
     }
 
     private static void assertUnavailable(ExtensionManifest manifest, CompletableFuture<String> transportResult) {
@@ -166,7 +177,8 @@ public class AssistantExtensionTest {
         private int historyReads;
         private int historyWrites;
 
-        Fixture(ExtensionRouter router) {
+        Fixture(ExtensionRouter router) {this(router,WorkspaceCommands.disabled());}
+        Fixture(ExtensionRouter router,WorkspaceCommands commands) {
             member.setMemberId(314);
             member.setMemberName("합성 회원");
             member.setLoginId("synthetic@example.invalid");
@@ -203,7 +215,7 @@ public class AssistantExtensionTest {
                     return 1;
                 }
             };
-            assistant = new AssistantService(router, ai, schedules, history);
+            assistant = new AssistantService(router, ai, schedules, history,commands);
         }
 
         void expectNoCoreCalls() {

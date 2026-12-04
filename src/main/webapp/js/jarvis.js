@@ -290,6 +290,9 @@
             .then(function (data) {
                 var bubble = pending.querySelector('.bubble');
                 bubble.textContent = data.answer || data.error || '응답이 비어 있어요.';
+                if (data.workspace && window.JebrisWorkspaceCommands) {
+                    try { window.JebrisWorkspaceCommands.render(pending, data.workspace); } catch (cardError) { /* keep the text response usable */ }
+                }
                 if (!data.ok) {
                     pending.classList.add('msg-error');
                     addMeta(pending, '오류 · ' + nowTime());

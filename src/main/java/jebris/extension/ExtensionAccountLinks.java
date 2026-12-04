@@ -22,14 +22,34 @@ final class ExtensionAccountLinks {
             return Map.of();
         }
         try {
-            return load(Path.of(filename), warn);
+            return load(Path.of(filename), warn, LINK);
         } catch (IllegalArgumentException e) {
             warn.accept("확장 계정 연결 설정을 읽지 못했어요.");
             return Map.of();
         }
     }
 
+    static Map<Long, String> loadActors(String filename, Consumer<String> warn) {
+        if (filename == null || filename.isBlank()) return Map.of();
+        try {
+            Map<Long, String> links = load(Path.of(filename), warn,
+                    Pattern.compile("([1-9][0-9]{0,18})=([A-Za-z0-9][A-Za-z0-9._:@/-]{0,159})"));
+            if (links.values().stream().anyMatch(ref -> !PreparationClient.validOpportunity(ref, 1))) {
+                warn.accept("Activity actor connection is invalid");
+                return Map.of();
+            }
+            return links;
+        } catch (IllegalArgumentException e) {
+            warn.accept("Activity actor connection is unavailable");
+            return Map.of();
+        }
+    }
+
     static Map<Long, String> load(Path path, Consumer<String> warn) {
+        return load(path, warn, LINK);
+    }
+
+    private static Map<Long, String> load(Path path, Consumer<String> warn, Pattern linkPattern) {
         Map<Long, String> links = new HashMap<>();
         Set<String> usedRefs = new HashSet<>();
         try (var reader = Files.newBufferedReader(path)) {
@@ -38,7 +58,7 @@ final class ExtensionAccountLinks {
                 if (line.isBlank()) {
                     continue;
                 }
-                var match = LINK.matcher(line.strip());
+                var match = linkPattern.matcher(line.strip());
                 if (!match.matches()) {
                     throw new IllegalArgumentException("Invalid account link");
                 }

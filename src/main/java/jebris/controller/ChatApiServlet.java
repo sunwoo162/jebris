@@ -42,19 +42,20 @@ public class ChatApiServlet extends HttpServlet {
             Web.json(resp, 400, Map.of("ok", false, "error", "질문은 500자 이하로 말씀해 주세요."));
             return;
         }
+        String sessionKey=req.getSession(false)==null?null:req.getSession(false).getId();
         String requestId = req.getHeader("X-Request-Id");
         AssistantReply reply;
         if (requestId == null || requestId.isEmpty()) {
             // 요청 번호 없는 예전 클라이언트도 계속 동작한다. 이 경우 재시도 중복은 막지 못한다.
-            reply = assistant.handle(member, text, wantVoice);
+            reply = assistant.handle(member, text, wantVoice, sessionKey);
         } else if (!IdempotencyCache.isValidKey(requestId)) {
             Web.json(resp, 400, Map.of("ok", false, "error", "요청 번호 형식이 올바르지 않아요."));
             return;
         } else {
             try {
                 // 같은 요청 번호의 재시도는 저장된 답을 돌려주고 일정·대화 기록을 다시 만들지 않는다.
-                reply = replies.execute(String.valueOf(member.getMemberId()), requestId, wantVoice + ":" + text,
-                        () -> assistant.handle(member, text, wantVoice), AssistantReply::isOk);
+                reply = replies.execute(String.valueOf(member.getMemberId()), requestId, wantVoice + ":" + text + ":" + sessionKey,
+                        () -> assistant.handle(member, text, wantVoice, sessionKey), AssistantReply::isOk);
             } catch (IdempotencyCache.KeyReusedException e) {
                 Web.json(resp, 422, Map.of("ok", false, "error", "같은 요청 번호로 다른 질문을 보낼 수 없어요."));
                 return;
