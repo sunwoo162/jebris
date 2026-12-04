@@ -26,7 +26,8 @@ public final class WorkspaceCommands {
  private static Optional<Answer> result(String text){return Optional.of(new Answer(text,Map.of()));}
  public Optional<Answer> answerDetailed(String raw,long member,String session){
   if(!recognize||raw==null)return Optional.empty();String text=raw.strip(),lower=text.toLowerCase(Locale.ROOT);
-  String command=lower.contains("공고")&&(lower.contains("찾")||lower.contains("목록"))||lower.startsWith("opportunity.search")?"opportunity.search":
+  String command=(lower.contains("증빙")&&(lower.contains("ai")||lower.contains("인공지능")))||lower.startsWith("evidence.ai_usage")?"evidence.ai_usage":
+   lower.contains("공고")&&(lower.contains("찾")||lower.contains("목록"))||lower.startsWith("opportunity.search")?"opportunity.search":
    (lower.contains("준비해")&&(lower.contains("공고")||text.contains("OPP-")))||lower.startsWith("prep.request")?"prep.request":
    lower.contains("기획안")&&(lower.contains("보여")||lower.contains("비교"))||lower.startsWith("proposal.list")?"proposal.list":
    ((lower.contains("승인")||lower.contains("반려")||lower.contains("보완")||lower.contains("보류"))&&(lower.contains("기획안")||text.contains("PRP-")))||lower.startsWith("proposal.decide")?"proposal.decide":
@@ -52,6 +53,13 @@ public final class WorkspaceCommands {
    }
    if(state.pending!=null&&state.uncertain&&(command.equals("prep.request")||command.equals("proposal.decide")))return result("이전 요청의 결과를 먼저 확인해 주세요. 다시 확인은 같은 요청을 사용해요.");
    if(command!=null&&!state.uncertain)state.pending=null;
+   if(command.equals("evidence.ai_usage")){
+    String project=one(text,"(?<![A-Za-z0-9_-])(?:PRJ|IN)-[A-Za-z0-9_-]{1,75}(?![A-Za-z0-9_-])"),submission=one(text,"(?<![A-Za-z0-9_-])SUB-[A-Za-z0-9_-]{4,76}(?![A-Za-z0-9_-])");
+    if(project==null)return result("증빙을 확인할 프로젝트 식별자 하나를 알려 주세요.");
+    if(text.contains("SUB-")&&submission==null)return result("제출본 식별자 하나만 정확히 알려 주세요.");
+    Map<String,Object> input=submission==null?Map.of("projectId",project):Map.of("projectId",project,"submissionId",submission);var evidence=call(command,member,input);
+    return Optional.of(new Answer(shorten((String)evidence.get("summary")),cast(evidence.get("card"))));
+   }
    if(command.equals("portfolio.build"))return result("포트폴리오 명령은 Studio 연결 검증 뒤 사용할 수 있어요.");
    if(command.equals("opportunity.search")){Map<String,Object> result=call(command,member,Map.of());return result(shorten((String)result.get("summary")));}
    if(command.equals("prep.request")){String id=one(text,"(?<![A-Za-z0-9_-])OPP-[A-Za-z0-9._:@-]{1,155}(?![A-Za-z0-9_-])");if(id==null||!jebris.extension.PreparationClient.validOpportunity(id,1))return result("준비할 공고의 OPP 식별자 하나를 알려 주세요.");Map<String,Object> op=call("opportunity.get",member,Map.of("opportunityId",id));if(!Boolean.TRUE.equals(op.get("ready")))return result("최신 공고 조건을 확인한 뒤 준비할 수 있어요.");

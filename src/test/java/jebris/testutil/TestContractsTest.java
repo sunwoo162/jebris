@@ -14,7 +14,7 @@ public final class TestContractsTest {
         Path bundled = TestContracts.bundled(), actual = TestContracts.root();
         Map<String,Object> provenance = json(bundled.resolve("provenance.json"));
         if (!(provenance.get("commit") instanceof String sha) || !sha.matches("[a-f0-9]{40}")) throw new AssertionError("pinned provenance");
-        if (WorkspaceCatalog.load(bundled.resolve("commands/catalog.json")).size() != 8) throw new AssertionError("eight consumed commands");
+        if (WorkspaceCatalog.load(bundled.resolve("commands/catalog.json")).size() != 9) throw new AssertionError("nine consumed commands");
         Map<String,Object> snapshot = json(bundled.resolve("commands/catalog.json"));
         Map<String,Object> source = json(actual.resolve("commands/catalog.json"));
         for (Object row : (List<?>)snapshot.get("commands")) {

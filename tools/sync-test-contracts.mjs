@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 const [source, commit] = process.argv.slice(2);
 if (!source || !/^[a-f0-9]{40}$/.test(commit ?? '')) throw Error('Usage: node tools/sync-test-contracts.mjs <contracts/v1> <source-commit-40hex>');
 const root = fileURLToPath(new URL('../src/test/resources/contracts/v1/', import.meta.url));
-const names = new Set(['opportunity.search','opportunity.get','prep.request','proposal.list','proposal.get','proposal.decide','team.scrum_draft','company.status']);
+const names = new Set(['opportunity.search','opportunity.get','prep.request','proposal.list','proposal.get','proposal.decide','team.scrum_draft','company.status','evidence.ai_usage']);
 const catalog = JSON.parse(readFileSync(resolve(source,'commands/catalog.json'),'utf8'));
 const keys = ['name','scopes','transport','confirmation','effect','availability'];
 const commands = catalog.commands.filter(command => names.has(command.name)).map(command => Object.fromEntries(keys.filter(key => Object.hasOwn(command,key)).map(key => [key,command[key]])));
@@ -15,4 +15,4 @@ for (const fixture of ['fixtures/valid/opportunity/revision-1.json','fixtures/va
   const target = resolve(root,fixture); mkdirSync(dirname(target),{recursive:true}); copyFileSync(resolve(source,fixture),target);
 }
 write('provenance.json',{repository:'https://github.com/guinyoon/career-on',commit,sourceDirectory:'contracts/v1',catalogProjection:keys,fixtures:['fixtures/valid/opportunity/revision-1.json','fixtures/valid/planning-kit/d26.json']});
-console.log('Updated eight-command test projection and two synthetic fixtures; no runtime contract configuration changed');
+console.log('Updated nine-command test projection and two synthetic fixtures; no runtime contract configuration changed');

@@ -14,6 +14,7 @@ public final class WorkspaceCatalog {
   "opportunity.search","/v1/opportunities","opportunity.get","/v1/opportunities/{opportunityId}",
   "prep.request","/v1/prep-requests","proposal.list","/v1/prep-requests/{requestId}",
   "proposal.get","/v1/proposals/{proposalId}","proposal.decide","/v1/decisions",
+  "evidence.ai_usage","/v1/projects/{projectId}/ai-usage-evidence",
   "team.scrum_draft","/v1/projects/{projectId}/scrum-draft","company.status","/api/company/readiness");
  public static WorkspaceCatalog load(Path file){
   try{
@@ -22,7 +23,7 @@ public final class WorkspaceCatalog {
    if(!Long.valueOf(1).equals(root.get("schemaVersion"))||!(root.get("commands") instanceof List<?> values))throw new IllegalArgumentException();
    for(Object item:values){Map<String,Object> c=Json.asMap(item);String name=(String)c.get("name");if(!PATHS.containsKey(name))continue;
     Map<String,Object> t=Json.asMap(c.get("transport"));boolean write=name.equals("prep.request")||name.equals("proposal.decide");
-    String scope=switch(name){case "prep.request"->"prep:write";case "proposal.list"->"prep:write";case "proposal.get"->"proposal:read";case "proposal.decide"->"decision:write";case "team.scrum_draft"->"activity:read";case "company.status"->"work:read";default->"opportunity:read";};
+    String scope=switch(name){case "prep.request"->"prep:write";case "proposal.list"->"prep:write";case "proposal.get"->"proposal:read";case "proposal.decide"->"decision:write";case "team.scrum_draft","evidence.ai_usage"->"activity:read";case "company.status"->"work:read";default->"opportunity:read";};
     String auth=name.equals("company.status")?"enterprise-token":"v1-service-token",method=write?"POST":"GET";
     if(!List.of(scope).equals(c.get("scopes"))||!method.equals(t.get("method"))||!PATHS.get(name).equals(t.get("path"))||!auth.equals(t.get("authentication"))||!"careeron".equals(t.get("service"))||!(write?"required":"none").equals(c.get("confirmation"))||!(write?"write":"read").equals(c.get("effect"))||"planned".equals(c.get("availability"))||result.containsKey(name))throw new IllegalArgumentException();
     result.put(name,new Command(name,method,PATHS.get(name),auth,write));

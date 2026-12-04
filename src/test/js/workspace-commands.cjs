@@ -7,3 +7,9 @@ const root=new Element('div');assert.equal(window.JebrisWorkspaceCommands.render
 const flat=e=>[e.textContent,...e.children.map(flat)].join('\n'),text=flat(root);for(const expected of ['1번 기획안','2번 기획안','<script>untrusted</script>','대안 차이','첫 단계','다음 단계','공식 근거','SRC-1','추가 확인','개발 단계','실패 검증','자동 생성에 동의'])assert.ok(text.includes(expected),expected);
 assert.equal(window.JebrisWorkspaceCommands.render(new Element('div'),null),false);
 console.log('ok full workspace comparison card uses text nodes and preserves D26 curriculum');
+
+const evidenceRoot=new Element('div');
+const evidence={kind:'ai-usage-evidence',projectId:'PRJ-fixture',items:[],totals:{records:0,assisted:0,unassisted:0,unknown:0},nativeArtifacts:[{artifactId:'ART-fixture',digest:'sha256:'+ 'a'.repeat(64),aiAssisted:'unknown',currentContext:true}],nativeTotals:{records:1,assisted:0,unassisted:0,unknown:1},rules:{state:'current_approved',aiRules:'<img onerror=evil> 규정 원문'},comparison:{status:'needs_review'},submission:null};
+assert.equal(window.JebrisWorkspaceCommands.render(evidenceRoot,evidence),true);
+const evidenceText=flat(evidenceRoot);for(const expected of ['AI 사용 증빙','ART-fixture','미확인','sha256:','규정 원문','사람 검토','제출 승인'])assert.ok(evidenceText.includes(expected),expected);
+console.log('ok AI evidence uses text nodes and preserves unknown/manual review labels');

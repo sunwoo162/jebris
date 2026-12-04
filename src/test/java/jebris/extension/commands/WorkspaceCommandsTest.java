@@ -18,7 +18,7 @@ public final class WorkspaceCommandsTest {
  static Map<String,Object> reply(String command){return switch(command){case "opportunity.get"->Map.of("title","합성 대회","revision",1L,"ready",true);case "prep.request"->Map.of("requestId",REF);case "proposal.list"->Map.of("proposals",List.of(Map.of("proposalId",PRP,"version",1L,"digest",DIGEST,"title","합성 기획","tradeoffs","비교 근거","planningKit",Map.of())));default->Map.of("summary","합성 읽기", "createdTaskIds",List.of());};}
  static void check(boolean x,String reason){if(!x)throw new AssertionError(reason);}
  public static void main(String[] args)throws Exception{
-  check(catalog().size()==8,"catalog projection");List<String> writes=new ArrayList<>();List<Map<String,Object>> inputs=new ArrayList<>();Time time=new Time();
+  check(catalog().size()==9,"catalog projection");List<String> writes=new ArrayList<>();List<Map<String,Object>> inputs=new ArrayList<>();Time time=new Time();
   WorkspaceCommands router=new WorkspaceCommands(catalog(),(c,m,i)->{inputs.add(i);if(c.equals("prep.request")||c.equals("proposal.decide"))writes.add(c);return CompletableFuture.completedFuture(reply(c));},time);
   check(router.answer("공고 찾아줘 개인 이름 secret@example.invalid",7,"session-A").orElseThrow().equals("합성 읽기"),"local search no raw slots");check(inputs.get(0).isEmpty(),"raw speech and contact not sent");
   check(router.answer(OPP+" 준비해",7,"session-A").orElseThrow().contains("확인"),"prepare confirmation");check(writes.isEmpty(),"no write before confirm");

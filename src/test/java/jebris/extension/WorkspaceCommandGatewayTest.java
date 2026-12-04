@@ -18,7 +18,7 @@ public final class WorkspaceCommandGatewayTest {
  static WorkspaceCommandGateway make(List<HttpRequest> calls,String company,Function<HttpRequest,CompletableFuture<ExtensionTransport.Response>> responder){
   Function<HttpRequest,CompletableFuture<ExtensionTransport.Response>> exchange=req->{calls.add(req);return responder.apply(req);};
   var refs=(java.util.function.LongFunction<String>)(id->id==7?REF:id==8?"usr_synthetic_two":null);
-  return new WorkspaceCommandGateway(new PreparationClient("https://backend.invalid/v1",()->TOKEN,refs,exchange),"https://backend.invalid/v1",()->TOKEN,()->company,refs,id->id==7?ACTOR:null,id->id==7?REF:null,exchange,CLOCK);
+  return new WorkspaceCommandGateway(new PreparationClient("https://backend.invalid/v1",()->TOKEN,refs,exchange),"https://backend.invalid/v1",()->TOKEN,()->company,refs,id->id==7?ACTOR:null,id->id==7?REF:null,(member,project)->member==7&&project.equals("PRJ-fixture"),exchange,CLOCK);
  }
  static CompletableFuture<ExtensionTransport.Response> json(Object value){return CompletableFuture.completedFuture(new ExtensionTransport.Response(200,Json.stringify(value)));}
  public static void main(String[] args)throws Exception{

@@ -2,7 +2,23 @@
  'use strict';
  function el(tag,text){var n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);return n;}
  function list(parent,title,items,render){parent.appendChild(el('h4',title));var ul=el('ul');(items||[]).forEach(function(item){ul.appendChild(el('li',render?render(item):item));});parent.appendChild(ul);}
+ function renderEvidence(parent,card){
+  var section=el('section');section.className='workspace-command-evidence';section.style.overflowWrap='anywhere';
+  section.appendChild(el('h3','AI 사용 증빙 · '+card.projectId));
+  section.appendChild(el('p','AI 사용 여부와 파일 해시는 제공자의 선언이에요. 규정은 사람 검토가 필요해요. 제출 승인이 아니에요.'));
+  function share(counts){return counts.records?counts.unknown+'/'+counts.records+' ('+Math.round(counts.unknown/counts.records*100)+'%)':'기록 없음';}
+  function state(value){return value===true?'AI 사용 선언':value===false?'AI 미사용 선언':'미확인';}
+  function table(title,headers,rows){section.appendChild(el('h4',title));var t=el('table');t.style.width='100%';t.style.tableLayout='fixed';t.style.borderCollapse='collapse';var head=el('tr');headers.forEach(function(text){var cell=el('th',text);cell.style.textAlign='left';head.appendChild(cell);});t.appendChild(head);rows.forEach(function(row){var tr=el('tr');row.forEach(function(value){tr.appendChild(el('td',value));});t.appendChild(tr);});section.appendChild(t);}
+  section.appendChild(el('p','커밋·디자인 미확인 비율: '+share(card.totals)+' · 네이티브 산출물 미확인 비율: '+share(card.nativeTotals)));
+  table('커밋·디자인 선언',['기록','해시','AI 선언'],card.items.map(function(item){return [item.activityId,item.digest,state(item.aiAssisted)];}));
+  table('네이티브 산출물 선언',['산출물','해시','AI 선언','현재 문맥'],card.nativeArtifacts.map(function(item){return [item.artifactId,item.digest,state(item.aiAssisted),item.currentContext?'현재':'과거/재검토'];}));
+  if(card.submission){section.appendChild(el('p','선택 제출본 '+card.submission.submissionId+' · 연결 증빙 미확인 비율: '+share(card.submission.totals)));table('제출 파일 연결',['파일','선언된 파일 해시','연결 기록','미확인 비율'],card.submission.files.map(function(file){return [file.fileId,file.digest,file.totals.records,share(file.totals)];}));}
+  section.appendChild(el('h4','대회 AI 규정 대조'));section.appendChild(el('p',card.rules.state==='current_approved'?card.rules.aiRules:'현재 승인된 규정을 확인하지 못했어요.'));
+  if(card.rules.deadlineElapsed)section.appendChild(el('p','규정의 공식 마감이 지났어요. 이 표로 제출하거나 실행할 수 없어요.'));
+  parent.appendChild(section);return true;
+ }
  function render(parent,card){
+  if(card&&card.kind==='ai-usage-evidence')return renderEvidence(parent,card);
   if(!card||card.kind!=='proposal-comparison'||!Array.isArray(card.proposals)||card.proposals.length<2||card.proposals.length>3)return false;
   var section=el('section');section.className='workspace-command-comparison';section.style.overflowWrap='anywhere';section.appendChild(el('h3','기획안 비교'));section.appendChild(el('p',card.goal));section.appendChild(el('p',card.currentApproach));
   card.proposals.forEach(function(p,index){var article=el('article');article.appendChild(el('h4',(index+1)+'번 기획안 · '+p.proposalId+' · v'+p.version));article.appendChild(el('p',p.title));article.appendChild(el('p',p.tradeoffs));list(article,'진행 단계',p.steps);list(article,'확인 근거',p.evidence,function(e){return e.claim+' · '+(e.evidenceRefs||[]).join(', ');});list(article,'가정',p.assumptions);
