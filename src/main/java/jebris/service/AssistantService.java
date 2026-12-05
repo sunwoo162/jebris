@@ -36,6 +36,7 @@ public class AssistantService {
     private static final DateTimeFormatter LLM_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final int HISTORY_COUNT = 6;
 
+    private final jebris.extension.portfolio.PortfolioCommands portfolio;
     private final ExtensionRouter extensions;
     private final WorkspaceCommands workspace;
     private final JebService jeb;
@@ -43,7 +44,7 @@ public class AssistantService {
     private final ChatLogDAO chatLogDAO;
 
     public AssistantService() {
-        this(ExtensionRouter.configured(), new JebService(), new ScheduleDAO(), new ChatLogDAO(), WorkspaceCommandGateway.configured());
+        this(ExtensionRouter.configured(), new JebService(), new ScheduleDAO(), new ChatLogDAO(), WorkspaceCommandGateway.configured(), jebris.extension.portfolio.PortfolioCommands.configured());
     }
 
     AssistantService(ExtensionRouter extensions, JebService jeb, ScheduleDAO scheduleDAO, ChatLogDAO chatLogDAO) {
@@ -51,6 +52,11 @@ public class AssistantService {
     }
 
     AssistantService(ExtensionRouter extensions,JebService jeb,ScheduleDAO scheduleDAO,ChatLogDAO chatLogDAO,WorkspaceCommands workspace){
+        this(extensions,jeb,scheduleDAO,chatLogDAO,workspace,jebris.extension.portfolio.PortfolioCommands.disabled());
+    }
+
+    AssistantService(ExtensionRouter extensions,JebService jeb,ScheduleDAO scheduleDAO,ChatLogDAO chatLogDAO,WorkspaceCommands workspace,jebris.extension.portfolio.PortfolioCommands portfolio){
+        this.portfolio=portfolio;
         this.workspace=workspace;
         this.extensions = extensions;
         this.jeb = jeb;
@@ -63,6 +69,8 @@ public class AssistantService {
     }
 
     public AssistantReply handle(Member member,String text,boolean wantVoice,String serverSessionId){
+        var portfolioAnswer=portfolio.answer(text,member.getMemberId(),serverSessionId);
+        if(portfolioAnswer.isPresent()){AssistantReply reply=new AssistantReply();reply.setAnswer(portfolioAnswer.get());return reply;}
         var commandAnswer=workspace.answerDetailed(text,member.getMemberId(),serverSessionId);
         if(commandAnswer.isPresent()){AssistantReply reply=new AssistantReply();reply.setAnswer(commandAnswer.get().speech());reply.setWorkspaceCard(commandAnswer.get().card());return reply;}
         var extensionAnswer = extensions.answer(text, member.getMemberId());

@@ -38,8 +38,8 @@ public class ChatApiServlet extends HttpServlet {
             Web.json(resp, 400, Map.of("ok", false, "error", "질문이 비어 있어요."));
             return;
         }
-        if (text.length() > 500) {
-            Web.json(resp, 400, Map.of("ok", false, "error", "질문은 500자 이하로 말씀해 주세요."));
+        if (!jebris.extension.portfolio.PortfolioCommands.acceptsChatLength(text)) {
+            Web.json(resp, 400, Map.of("ok", false, "error", "질문은 500자, Studio 구조화 초안 명령은 2048자 이하로 말씀해 주세요."));
             return;
         }
         String sessionKey=req.getSession(false)==null?null:req.getSession(false).getId();

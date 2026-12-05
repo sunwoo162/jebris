@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "portfolio",
+  "defaultEnabled": false,
+  "loopbackOnly": true,
+  "ai": "none",
+  "commands": ["portfolio.experience_search", "portfolio.build", "portfolio.preview"]
+}

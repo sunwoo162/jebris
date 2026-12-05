@@ -196,3 +196,17 @@ Tomcat 9 이하는 `javax.servlet`을 써요.
 검증: `tools/run-tests.sh --fetch-servlet-api`와 `node src/test/js/workspace-commands.cjs`. 공유 계약 경로 지정 검사와 단독 fixture 검사를 모두 수행합니다. 별도의 합성 Chrome 데스크톱/390px 카드 렌더링도 확인했지만 Tomcat·Oracle·실제 계정 연동 검수는 GO-LIVE 대기입니다.
 
 증빙 조회에는 추가로 서버의 JEBRIS_WORKSPACE_EVIDENCE_PROJECT_GRANTS_FILE이 필요합니다. 형식은 `[{"memberId":7,"projectId":"PRJ-…"}]`이며 본인 계정 연결과 정확한 프로젝트 허용을 모두 확인합니다. 파일 미설정·읽기 실패·잘못된 행/중복·64KB/256행 초과는 전체 차단합니다. 이 파일과 backend grant 설정은 운영 승인 후 담당자가 구성하며 에이전트가 실제 파일을 생성하거나 계정을 연결하지 않았습니다.
+
+## PS-I5 portfolio 명령 (로컬 후보)
+
+`config/portfolio-extension.json`과 공유 commands/catalog.json을 검증하는 별도 Studio 확장이다. 기본 비활성이며 AssistantService에서 AI/대화 저장/외부 음성 경로 전에 처리한다. `경험 검색 검색어`, `portfolio.experience_search 검색어`, `portfolio.preview 문서식별자`와 `portfolio.build {"postingId":"posting-test","postingVersion":"1","templateId":"template-test","templateVersion":"1"}`를 지원한다. build는 고정된 입력을 표시한 뒤 같은 대화의 `Studio 초안 확인`으로만 비공개 빈 초안을 저장한다. `Studio 취소`, 결과 불명 시 같은 멱등키의 `Studio 다시 확인`을 제공한다. 새 공고 패키지의 실제 내용 작성·검수는 Studio에서 한다.
+
+응답은 검색 건수/처리 상태뿐이다. 경험 제목/문장/PR URL/원문 preview/서버 오류를 대화 응답이나 로그에 전달하지 않는다. 고정 공고/양식 식별자는 확인 문구에만 표시하며 JSON 본문을 escape한다. 기존 Studio DRAFT 생성 API는 공고/양식 상태를 unknown/unreviewed로 남긴다. 내용 검증·공개 승인·실제 지원서 생성 완료를 뜻하지 않는다.
+
+활성화 코드는 `JEBRIS_PORTFOLIO_ENABLED=true`와 manifest/catalog 위치, `JEBRIS_STUDIO_API`(정확한 `http://127.0.0.1:port`, 끝 슬래시 없음), 명시적 `JEBRIS_STUDIO_MEMBER_ID`, 별도 `JEBRIS_STUDIO_SCOPED_TOKEN`을 모두 요구한다. **이 후보에서는 실제 설정/토큰 발급·연결을 하지 않는다.** Career-on service/extension token을 재사용하지 않는다. 필수 scope는 검색 experience:read, preview draft:read, 초안 draft:write다. owner는 Studio가 토큰으로 결정한다. 학교 서버에서 개인 PC로 이어지는 네트워크/운영 배치는 미확인·창업자 결정 대기이며 외부 주소/터널은 허용하지 않는다. 회원에게 공개하지 않는다.
+
+HTTP는 JDK HttpClient(추가 의존성0), loopback 고정·redirect 금지·요청3초/연결2초·응답64KiB 제한이다. 로컬 문서 preview는 path-safe 식별자만 받는다. 쓰기 자동 재시도는 없다. 세션 확인은5분, 결과 불명 요청은 최대128개 메모리 상태로 보존하며 프로세스 재시작 뒤에는 Studio에서 상태를 확인해야 한다. 프로세스 재시작은 멱등 확인 상태 복구를 제공하지 않으므로 같은 초안을 새로 실행하기 전 Studio를 확인한다. 운영 사용 전 이 제한과 배치 결정을 다시 검토한다.
+
+검증: baseline44→최종46 test classes/실패0, Servlet 전체94소스 컴파일, 배포가드30/30, 집중59 checks, 실제 합성 loopback HTTP(search/redirect/body-limit), 기존 독립 동작 검증 통과. Studio의 i5-roundtrip.mjs는 실제 이 Java 어댑터로 합성 SQLite의 검색/preview/멱등draft/member/owner/무인증/private7건을 확인한다. 실제 AI/토큰/개인DB/배포0. 로그 TEMP/ps-i5-jebris-{baseline,test1,test2}.log. 독립 검토 Important1 계약 경계 수정 후 재검토 Important0. rollback은 portfolio flag 미설정 유지 및 이 PS-I5 커밋 되돌림이다. upstream PR/배포/운영 활성화는 별도 승인이며 이번 후보에 포함하지 않는다.
+
+PS-I5 승인 기록 (2026-12-05): 창업자가 후보08b8f9c/집계a3761c2의 privacy/develop push를 명시 승인했다. 통합 프로그램 evidence.founderConfirmed는2026-12-05. 기본 비활성 및 실제 토큰/설정/운영 연결 금지는 유지한다. 배치 미확인·catalog planned는 그대로이며 실제 게시/제출/외부배포/학교 서버 배포/실제 principal·actor grant 설정을 허용하지 않는다.

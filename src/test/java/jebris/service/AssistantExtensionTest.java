@@ -91,6 +91,11 @@ public class AssistantExtensionTest {
         WorkspaceCatalog catalog=WorkspaceCatalog.load(Path.of(jebris.testutil.TestContracts.root().toString(),"commands","catalog.json"));
         WorkspaceCommands commands=new WorkspaceCommands(catalog,(c,m,i)->CompletableFuture.failedFuture(new IllegalStateException("synthetic backend offline")),java.time.Clock.systemUTC());
         Fixture f=new Fixture(none,commands);
+        for(String query:List.of("포트폴리오 만들어줘","portfolio.experience_search synthetic","portfolio.preview synthetic","Studio 초안 확인")){
+            AssistantReply reply=f.assistant.handle(f.member,query,true,"server-session");
+            check(reply.getAnswer().contains("비활성"),"disabled Studio stays before model/history/voice");
+        }
+        f.expectNoCoreCalls();
         check(f.assistant.handle(f.member,"공고 찾아줘",true,"server-session").getAnswer().contains("처리하지 못"),"matched workspace failure remains local");f.expectNoCoreCalls();f.checkCoreSchedule();
     }
 
