@@ -3,6 +3,26 @@
   "commands": [
     {
       "name": "opportunity.get",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opportunityId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$",
+            "description": "Opportunity id, e.g. OPP-…"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Specific revision (default: latest)."
+          }
+        },
+        "required": [
+          "opportunityId"
+        ],
+        "additionalProperties": false
+      },
       "scopes": [
         "opportunity:read"
       ],
@@ -18,6 +38,45 @@
     },
     {
       "name": "opportunity.search",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "needs_review",
+              "closed",
+              "cancelled"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "scholarship",
+              "sw_contest"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
       "scopes": [
         "opportunity:read"
       ],
@@ -33,6 +92,9 @@
     },
     {
       "name": "proposal.get",
+      "inputSchema": {
+        "$ref": "../command-io.schema.json#/$defs/proposalGetInput"
+      },
       "scopes": [
         "proposal:read"
       ],
@@ -47,7 +109,63 @@
       "availability": "implemented"
     },
     {
+      "name": "team.tasks",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "in_progress",
+              "blocked",
+              "in_review",
+              "rework",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        "required": [
+          "projectId"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "team:read"
+      ],
+      "transport": {
+        "method": "GET",
+        "path": "/v1/projects/{projectId}/tasks",
+        "service": "careeron",
+        "authentication": "v1-service-token"
+      },
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "implemented"
+    },
+    {
       "name": "prep.request",
+      "inputSchema": {
+        "$ref": "../prep-request.schema.json"
+      },
       "scopes": [
         "prep:write"
       ],
@@ -63,6 +181,9 @@
     },
     {
       "name": "proposal.list",
+      "inputSchema": {
+        "$ref": "../command-io.schema.json#/$defs/proposalListInput"
+      },
       "scopes": [
         "prep:write"
       ],
@@ -78,6 +199,9 @@
     },
     {
       "name": "proposal.decide",
+      "inputSchema": {
+        "$ref": "../decision.schema.json"
+      },
       "scopes": [
         "decision:write"
       ],
@@ -93,6 +217,9 @@
     },
     {
       "name": "team.scrum_draft",
+      "inputSchema": {
+        "$ref": "../command-io.schema.json#/$defs/scrumInput"
+      },
       "scopes": [
         "activity:read"
       ],
@@ -108,6 +235,9 @@
     },
     {
       "name": "company.status",
+      "inputSchema": {
+        "$ref": "../command-io.schema.json#/$defs/companyInput"
+      },
       "scopes": [
         "work:read"
       ],
@@ -122,7 +252,179 @@
       "availability": "backend_only"
     },
     {
+      "name": "factory.status",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "scopes": [
+        "factory:read"
+      ],
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "GET",
+        "path": "/v1/remote/factory"
+      },
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "planned"
+    },
+    {
+      "name": "factory.pause",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "scopes": [
+        "factory:control"
+      ],
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "POST",
+        "path": "/v1/remote/factory/pause"
+      },
+      "confirmation": "required",
+      "effect": "write",
+      "availability": "planned"
+    },
+    {
+      "name": "task.resume",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "taskId",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "task:control"
+      ],
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "POST",
+        "path": "/v1/remote/tasks/{taskId}/resume"
+      },
+      "confirmation": "required",
+      "effect": "write",
+      "availability": "planned"
+    },
+    {
+      "name": "task.stop",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "taskId",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "task:control"
+      ],
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "POST",
+        "path": "/v1/remote/tasks/{taskId}/stop"
+      },
+      "confirmation": "required",
+      "effect": "write",
+      "availability": "planned"
+    },
+    {
+      "name": "review.results",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "taskId"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "review:read"
+      ],
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "GET",
+        "path": "/v1/remote/reviews/{taskId}"
+      },
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "planned"
+    },
+    {
+      "name": "portfolio.build",
+      "inputSchema": {
+        "$ref": "../command-io.schema.json#/$defs/portfolioInput"
+      },
+      "scopes": [
+        "draft:write"
+      ],
+      "transport": {
+        "service": "studio",
+        "authentication": "studio-scoped-token",
+        "method": "POST",
+        "path": "/api/v1/drafts"
+      },
+      "confirmation": "required",
+      "effect": "write",
+      "availability": "planned"
+    },
+    {
       "name": "evidence.ai_usage",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "submissionId": {
+            "type": "string",
+            "pattern": "^SUB-[A-Za-z0-9_-]{4,76}$"
+          }
+        },
+        "required": [
+          "projectId"
+        ],
+        "additionalProperties": false
+      },
       "scopes": [
         "activity:read"
       ],
@@ -135,6 +437,42 @@
       "confirmation": "none",
       "effect": "read",
       "availability": "backend_only"
+    },
+    {
+      "name": "portfolio.experience_search",
+      "inputSchema": {
+        "$ref": "../portfolio-tool.schema.json#/$defs/searchInput"
+      },
+      "scopes": [
+        "experience:read"
+      ],
+      "transport": {
+        "service": "studio",
+        "authentication": "studio-scoped-token",
+        "method": "POST",
+        "path": "/api/v1/experiences/search"
+      },
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "planned"
+    },
+    {
+      "name": "portfolio.preview",
+      "inputSchema": {
+        "$ref": "../portfolio-tool.schema.json#/$defs/previewInput"
+      },
+      "scopes": [
+        "draft:read"
+      ],
+      "transport": {
+        "service": "studio",
+        "authentication": "studio-scoped-token",
+        "method": "GET",
+        "path": "/api/v1/documents/{documentId}/preview"
+      },
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "planned"
     }
   ]
 }

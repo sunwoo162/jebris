@@ -210,3 +210,15 @@ HTTP는 JDK HttpClient(추가 의존성0), loopback 고정·redirect 금지·요
 검증: baseline44→최종46 test classes/실패0, Servlet 전체94소스 컴파일, 배포가드30/30, 집중59 checks, 실제 합성 loopback HTTP(search/redirect/body-limit), 기존 독립 동작 검증 통과. Studio의 i5-roundtrip.mjs는 실제 이 Java 어댑터로 합성 SQLite의 검색/preview/멱등draft/member/owner/무인증/private7건을 확인한다. 실제 AI/토큰/개인DB/배포0. 로그 TEMP/ps-i5-jebris-{baseline,test1,test2}.log. 독립 검토 Important1 계약 경계 수정 후 재검토 Important0. rollback은 portfolio flag 미설정 유지 및 이 PS-I5 커밋 되돌림이다. upstream PR/배포/운영 활성화는 별도 승인이며 이번 후보에 포함하지 않는다.
 
 PS-I5 승인 기록 (2026-12-05): 창업자가 후보08b8f9c/집계a3761c2의 privacy/develop push를 명시 승인했다. 통합 프로그램 evidence.founderConfirmed는2026-12-05. 기본 비활성 및 실제 토큰/설정/운영 연결 금지는 유지한다. 배치 미확인·catalog planned는 그대로이며 실제 게시/제출/외부배포/학교 서버 배포/실제 principal·actor grant 설정을 허용하지 않는다.
+
+## 모바일 워크스페이스 명령 (MRO-03 로컬 후보)
+
+Jebris는 공통 모바일 명령 entry `POST /v1/mobile/entry`를 통해 `factory.status`, `factory.pause`, `team.tasks`, `review.results`, `task.resume`, `task.stop`을 요청할 수 있습니다. 지원 문구 예: `공장 상태`, `공장 일시정지`, `작업 목록 PRJ-123`, `검수 결과 TASK-123`, `작업 이어하기 TASK-123 버전 4`, `작업 중지 TASK-123 버전 4`, `작업 상태 <요청 ID>`. 입력은 규칙으로만 분류합니다. AI 호출·원문 대화·개인 일정 전송은 없습니다.
+
+작업 재개·중지·공장 변경은 공통 원장에 승인 대기로 기록됩니다. Jebris 자격에는 `command:approve` 권한이 없으므로 Discord 또는 승인 화면에서 작업 ID/버전을 확인해야 합니다. 상태 응답은 안전한 상태·명령명만 보여 주고 원시 payload는 출력하지 않습니다. 같은 호출의 transport 재시도에는 한 요청 ID/멱등 키를 재사용하며, 타 입구와 합치려면 호출자가 같은 key를 전달해야 합니다.
+
+기본 비활성입니다. 사용하려면 서버와 Jebris 프로세스 양쪽에 `MOBILE_OPS_JEBRIS_API_TOKEN`, Jebris에는 `JEBRIS_MOBILE_COMMANDS_ENABLED=true`, `JEBRIS_MOBILE_COMMAND_OWNER_MEMBER_IDS`, `JEBRIS_MOBILE_COMMAND_API=https://.../v1`이 필요합니다. Jebris member ID allowlist가 비어 있으면 켜지지 않고, 서버도 별도 owner 승인 identity 없이는 token을 허용하지 않습니다. API URL은 mobile entry를 호스팅하는 integration server의 HTTPS 주소여야 합니다. 기본 서버 bind는 loopback이며 외부 연결에는 별도 승인된 HTTPS proxy가 필요합니다. 변수만 추가했으며 실제 ID/token·서버 연결·운영 활성화는 하지 않았습니다. HTTP client는 JDK 17 `HttpClient`와 기존 JSON 유틸을 사용하며 새 패키지는 추가하지 않았습니다.
+
+이 후보는 모바일 요청 접수/상태 조회 경계까지입니다. 실제 공장 worker, 원격 네트워크, 모바일 실기기, Discord·포털·CLI/MCP 전체 parity는 아직 검증하지 않았습니다. `opportunity.search`는 기존 J-1과 mobile payload 계약이 다른 점을 확인해 이 entry에서 임의로 연결하지 않았습니다. 공통 카탈로그 계약을 정렬한 뒤 연결합니다.
+
+로컬 합성 검증은 `tools/run-tests.ps1 -FetchServletApi`와 공유 `JEBRIS_CONTRACTS_DIR` 경로를 사용합니다. servlet API는 저장소에 고정된 SHA256을 검사한 뒤 build cache에만 내려받습니다. HTTP caller는 주입 transport를 사용하며 실제 token이나 외부 API를 호출하지 않습니다.
