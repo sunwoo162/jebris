@@ -65,6 +65,26 @@ public final class MobileOperationsCommandsTest {
         check(calls.get() == 2, "disabled integration makes no network call");
         var approval = commands.answer("공장 명령 승인", 42).orElseThrow();
         check(approval.speech().contains("승인은 제브리스에서 처리하지 않아요"), "Jebris cannot approve queued effects");
+        Map<String, Map<String, Object>> readRequests = new HashMap<>();
+        AtomicInteger readIds = new AtomicInteger();
+        var reads = new MobileOperationsCommands(Set.of(42L), new MobileOperationsCommands.Port() {
+            @Override public CompletableFuture<Map<String, Object>> submit(Map<String, Object> request) {
+                readRequests.put((String) request.get("command"), Map.copyOf(request));
+                return CompletableFuture.completedFuture(Map.of("schemaVersion", 1, "requestId", request.get("requestId"),
+                        "commandId", "read-" + readIds.incrementAndGet(), "command", request.get("command"),
+                        "status", "queued", "catalogVersion", 1, "requiresConfirmation", false));
+            }
+            @Override public CompletableFuture<Map<String, Object>> get(String commandId) { throw new AssertionError("unexpected status lookup"); }
+        }, Clock.fixed(Instant.ofEpochMilli(10_000), ZoneOffset.UTC), () -> "request-read-" + (readIds.get() + 1));
+        check(reads.answer("company.status", 42).orElseThrow().speech().contains("접수"), "company.status alias submits through the common entry");
+        check(reads.answer("공고 검색", 42).orElseThrow().speech().contains("접수"), "opportunity.search alias submits through the common entry");
+        check(readRequests.keySet().equals(Set.of("company.status", "opportunity.search")), "both parity commands use canonical names");
+        for (Map<String, Object> request : readRequests.values()) {
+            check(Map.of().equals(request.get("payload")), "read command uses the shared empty input object");
+            check(!request.containsKey("memberId"), "member identity remains local to the Jebris allowlist");
+        }
+        check(reads.answer("opportunity.search arbitrary", 42).orElseThrow().speech().contains("어떤 명령도 보내지 않았어요"),
+                "malformed catalog read does not fall through to another command");
         check(MobileOperationsCommands.configured(key -> "").answer("factory.status", 42).orElseThrow().speech().contains("꺼져"),
                 "missing runtime flag stays disabled");
         Map<String, String> unownedConfiguration = Map.of(

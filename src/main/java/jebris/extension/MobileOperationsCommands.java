@@ -30,6 +30,7 @@ public final class MobileOperationsCommands {
     private static final Pattern STOP = Pattern.compile("^(?:task\\.stop|작업\\s*중지)\\s+([A-Za-z0-9][A-Za-z0-9._:@-]{0,119})\\s+(?:버전\\s*)?([0-9]{1,10})$", Pattern.CASE_INSENSITIVE);
     private static final Pattern REVIEW = Pattern.compile("^(?:review\\.results|검수\\s*결과)\\s+([A-Za-z0-9][A-Za-z0-9._:@-]{0,119})$", Pattern.CASE_INSENSITIVE);
     private static final Pattern TEAM_TASKS = Pattern.compile("^(?:team\\.tasks|작업\\s*목록)\\s+([A-Za-z0-9_-]{1,80})$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern OPPORTUNITY_SEARCH = Pattern.compile("^(?:opportunity\\.search|공고\\s*검색)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern COMMAND_STATUS = Pattern.compile("^(?:작업\\s*상태|명령\\s*상태)\\s+([A-Za-z0-9][A-Za-z0-9._:-]{0,119})$", Pattern.CASE_INSENSITIVE);
     private final Set<Long> allowedMembers;
     private final Port port;
@@ -132,6 +133,12 @@ public final class MobileOperationsCommands {
         if (lower.equals("factory.pause") || text.matches("^(?:/공장\\s+일시정지|공장\\s*일시\\s*정지)$")) {
             return new Intent("factory.pause", Map.of(), null, null);
         }
+        if (lower.equals("company.status") || text.matches("^(?:/진행상황|회사\\s*현황)$")) {
+            return new Intent("company.status", Map.of(), null, null);
+        }
+        if (OPPORTUNITY_SEARCH.matcher(text).matches()) {
+            return new Intent("opportunity.search", Map.of(), null, null);
+        }
         if (text.matches("^(?:/공장\\s+(?:켜기|끄기)|공장\\s*(?:켜기|끄기))$")) {
             return new Intent(null, Map.of(), null, "이 입구에서는 공장을 직접 켜거나 끄지 않아요. 지원되는 명령과 승인 상태를 확인해 주세요.");
         }
@@ -145,7 +152,7 @@ public final class MobileOperationsCommands {
         if (stop.matches()) return task("task.stop", stop);
         Matcher status = COMMAND_STATUS.matcher(text);
         if (status.matches()) return new Intent(null, Map.of(), status.group(1), null);
-        if (text.matches("(?i)^(?:factory\\..*|team\\.tasks.*|review\\.results.*|task\\.(?:resume|stop).*|/?공장\\s*(?:상태|일시\\s*정지|켜기|끄기).*|작업\\s*(?:이어하기|재개|중지|목록|상태).*|검수\\s*결과.*)$")) {
+        if (text.matches("(?i)^(?:company\\.status.*|opportunity\\.search.*|factory\\..*|team\\.tasks.*|review\\.results.*|task\\.(?:resume|stop).*|/?진행상황.*|회사\\s*현황.*|공고\\s*검색.*|/?공장\\s*(?:상태|일시\\s*정지|켜기|끄기).*|작업\\s*(?:이어하기|재개|중지|목록|상태).*|검수\\s*결과.*)$")) {
             return new Intent(null, Map.of(), null, "요청 형식을 확인해 주세요. 작업 변경은 작업 ID와 현재 버전이 필요하며, 이 응답만으로는 어떤 명령도 보내지 않았어요.");
         }
         return null;
