@@ -1,9 +1,10 @@
 {
   "repository": "https://github.com/guinyoon/career-on",
-  "commit": "6e46fb4136068e3f8a82a8cac98391c8807388c8",
+  "commit": "05c03e8f80ce423ace2720de22a2161637b94f41",
   "sourceDirectory": "contracts/v1",
   "catalogProjection": [
     "name",
+    "inputSchema",
     "scopes",
     "transport",
     "confirmation",

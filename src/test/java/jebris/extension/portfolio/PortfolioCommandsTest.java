@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import jebris.util.Json;
+import jebris.testutil.TestContracts;
 
 public final class PortfolioCommandsTest {
     private static final String TOKEN="synthetic_studio_token_0000000000000000";
@@ -70,7 +71,7 @@ public final class PortfolioCommandsTest {
             var invalid=new PortfolioClient("http://127.0.0.1:3000",7,()->TOKEN,r->CompletableFuture.completedFuture(response));
             rejects(()->invalid.call(7,"portfolio.preview",Map.of("documentId","doc-test")).join());
         }
-        Path catalog=Path.of(System.getenv().getOrDefault("JEBRIS_CONTRACTS_DIR","../career-on-codex/contracts/v1")).resolve("commands/catalog.json");
+        Path catalog=TestContracts.root().resolve("commands/catalog.json");
         PortfolioManifest.validate(Path.of("config/portfolio-extension.json"),catalog);check(true);
         Path altered=Files.createTempFile("ps-i5-manifest-",".json");
         try {Files.writeString(altered,Files.readString(Path.of("config/portfolio-extension.json")).replace("\"defaultEnabled\": false","\"defaultEnabled\": true"));rejects(()->PortfolioManifest.validate(altered,catalog));}
