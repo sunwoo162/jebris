@@ -18,6 +18,7 @@ import jebris.dto.Schedule;
 import jebris.extension.ExtensionRouter;
 import jebris.extension.WorkspaceCommandGateway;
 import jebris.extension.commands.WorkspaceCommands;
+import jebris.extension.MobileOperationsCommands;
 import jebris.util.Json;
 
 /**
@@ -39,12 +40,13 @@ public class AssistantService {
     private final jebris.extension.portfolio.PortfolioCommands portfolio;
     private final ExtensionRouter extensions;
     private final WorkspaceCommands workspace;
+    private final MobileOperationsCommands mobileOperations;
     private final JebService jeb;
     private final ScheduleDAO scheduleDAO;
     private final ChatLogDAO chatLogDAO;
 
     public AssistantService() {
-        this(ExtensionRouter.configured(), new JebService(), new ScheduleDAO(), new ChatLogDAO(), WorkspaceCommandGateway.configured(), jebris.extension.portfolio.PortfolioCommands.configured());
+        this(ExtensionRouter.configured(), new JebService(), new ScheduleDAO(), new ChatLogDAO(), WorkspaceCommandGateway.configured(), jebris.extension.portfolio.PortfolioCommands.configured(), MobileOperationsCommands.configured());
     }
 
     AssistantService(ExtensionRouter extensions, JebService jeb, ScheduleDAO scheduleDAO, ChatLogDAO chatLogDAO) {
@@ -52,12 +54,17 @@ public class AssistantService {
     }
 
     AssistantService(ExtensionRouter extensions,JebService jeb,ScheduleDAO scheduleDAO,ChatLogDAO chatLogDAO,WorkspaceCommands workspace){
-        this(extensions,jeb,scheduleDAO,chatLogDAO,workspace,jebris.extension.portfolio.PortfolioCommands.disabled());
+        this(extensions,jeb,scheduleDAO,chatLogDAO,workspace,jebris.extension.portfolio.PortfolioCommands.disabled(),MobileOperationsCommands.disabled());
     }
 
     AssistantService(ExtensionRouter extensions,JebService jeb,ScheduleDAO scheduleDAO,ChatLogDAO chatLogDAO,WorkspaceCommands workspace,jebris.extension.portfolio.PortfolioCommands portfolio){
+        this(extensions,jeb,scheduleDAO,chatLogDAO,workspace,portfolio,MobileOperationsCommands.disabled());
+    }
+
+    AssistantService(ExtensionRouter extensions,JebService jeb,ScheduleDAO scheduleDAO,ChatLogDAO chatLogDAO,WorkspaceCommands workspace,jebris.extension.portfolio.PortfolioCommands portfolio,MobileOperationsCommands mobileOperations){
         this.portfolio=portfolio;
         this.workspace=workspace;
+        this.mobileOperations=mobileOperations;
         this.extensions = extensions;
         this.jeb = jeb;
         this.scheduleDAO = scheduleDAO;
@@ -71,6 +78,8 @@ public class AssistantService {
     public AssistantReply handle(Member member,String text,boolean wantVoice,String serverSessionId){
         var portfolioAnswer=portfolio.answer(text,member.getMemberId(),serverSessionId);
         if(portfolioAnswer.isPresent()){AssistantReply reply=new AssistantReply();reply.setAnswer(portfolioAnswer.get());return reply;}
+        var mobileAnswer=mobileOperations.answer(text,member.getMemberId());
+        if(mobileAnswer.isPresent()){AssistantReply reply=new AssistantReply();reply.setAnswer(mobileAnswer.get().speech());reply.setWorkspaceCard(mobileAnswer.get().card());return reply;}
         var commandAnswer=workspace.answerDetailed(text,member.getMemberId(),serverSessionId);
         if(commandAnswer.isPresent()){AssistantReply reply=new AssistantReply();reply.setAnswer(commandAnswer.get().speech());reply.setWorkspaceCard(commandAnswer.get().card());return reply;}
         var extensionAnswer = extensions.answer(text, member.getMemberId());
