@@ -252,143 +252,6 @@
       "availability": "backend_only"
     },
     {
-      "name": "factory.status",
-      "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      },
-      "scopes": [
-        "factory:read"
-      ],
-      "transport": {
-        "service": "careeron",
-        "authentication": "v1-service-token",
-        "method": "GET",
-        "path": "/v1/remote/factory"
-      },
-      "confirmation": "none",
-      "effect": "read",
-      "availability": "planned"
-    },
-    {
-      "name": "factory.pause",
-      "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      },
-      "scopes": [
-        "factory:control"
-      ],
-      "transport": {
-        "service": "careeron",
-        "authentication": "v1-service-token",
-        "method": "POST",
-        "path": "/v1/remote/factory/pause"
-      },
-      "confirmation": "required",
-      "effect": "write",
-      "availability": "planned"
-    },
-    {
-      "name": "task.resume",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "taskId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "taskId",
-          "version"
-        ],
-        "additionalProperties": false
-      },
-      "scopes": [
-        "task:control"
-      ],
-      "transport": {
-        "service": "careeron",
-        "authentication": "v1-service-token",
-        "method": "POST",
-        "path": "/v1/remote/tasks/{taskId}/resume"
-      },
-      "confirmation": "required",
-      "effect": "write",
-      "availability": "planned"
-    },
-    {
-      "name": "task.stop",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "taskId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "taskId",
-          "version"
-        ],
-        "additionalProperties": false
-      },
-      "scopes": [
-        "task:control"
-      ],
-      "transport": {
-        "service": "careeron",
-        "authentication": "v1-service-token",
-        "method": "POST",
-        "path": "/v1/remote/tasks/{taskId}/stop"
-      },
-      "confirmation": "required",
-      "effect": "write",
-      "availability": "planned"
-    },
-    {
-      "name": "review.results",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "taskId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120
-          }
-        },
-        "required": [
-          "taskId"
-        ],
-        "additionalProperties": false
-      },
-      "scopes": [
-        "review:read"
-      ],
-      "transport": {
-        "service": "careeron",
-        "authentication": "v1-service-token",
-        "method": "GET",
-        "path": "/v1/remote/reviews/{taskId}"
-      },
-      "confirmation": "none",
-      "effect": "read",
-      "availability": "planned"
-    },
-    {
       "name": "portfolio.build",
       "inputSchema": {
         "$ref": "../command-io.schema.json#/$defs/portfolioInput"
@@ -436,6 +299,56 @@
       },
       "confirmation": "none",
       "effect": "read",
+      "availability": "backend_only"
+    },
+    {
+      "name": "evidence.declare_artifact",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "schemaVersion": {
+            "const": 1
+          },
+          "artifactId": {
+            "type": "string",
+            "pattern": "^ART-[A-Za-z0-9_-]{1,76}$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          },
+          "aiAssisted": {
+            "enum": [
+              true,
+              false,
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "projectId",
+          "schemaVersion",
+          "artifactId",
+          "digest",
+          "aiAssisted"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "activity:ingest"
+      ],
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "POST",
+        "path": "/v1/projects/{projectId}/ai-usage-evidence/artifacts"
+      },
+      "confirmation": "required",
+      "effect": "write",
       "availability": "backend_only"
     },
     {
