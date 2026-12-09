@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/guinyoon/career-on",
-  "commit": "fdfc6c9ef07eaf1ff889993c104e948a7aa7e7b6",
+  "commit": "e2f9fbcab9c1c657bb5a30b9961a0033e84d441a",
   "sourceDirectory": "contracts/v1",
   "catalogProjection": [
     "name",
@@ -10,6 +10,9 @@
     "confirmation",
     "effect",
     "availability"
+  ],
+  "schemas": [
+    "command-io.schema.json"
   ],
   "fixtures": [
     "fixtures/valid/opportunity/revision-1.json",
