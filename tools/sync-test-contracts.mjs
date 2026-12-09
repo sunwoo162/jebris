@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 const [source, commit] = process.argv.slice(2);
 if (!source || !/^[a-f0-9]{40}$/.test(commit ?? '')) throw Error('Usage: node tools/sync-test-contracts.mjs <contracts/v1> <source-commit-40hex>');
 const root = fileURLToPath(new URL('../src/test/resources/contracts/v1/', import.meta.url));
-const names = new Set(['opportunity.search','opportunity.get','prep.request','proposal.list','proposal.get','proposal.decide','team.scrum_draft','company.status','evidence.ai_usage','portfolio.experience_search','portfolio.build','portfolio.preview','factory.status','factory.pause','team.tasks','review.results','task.resume','task.stop']);
+const names = new Set(['opportunity.search','opportunity.get','prep.request','proposal.list','proposal.get','proposal.decide','team.scrum_draft','company.status','evidence.ai_usage','evidence.declare_artifact','portfolio.experience_search','portfolio.build','portfolio.preview','team.tasks']);
 const catalog = JSON.parse(readFileSync(resolve(source,'commands/catalog.json'),'utf8'));
 const keys = ['name','inputSchema','scopes','transport','confirmation','effect','availability'];
 const commands = catalog.commands.filter(command => names.has(command.name)).map(command => Object.fromEntries(keys.filter(key => Object.hasOwn(command,key)).map(key => [key,command[key]])));
