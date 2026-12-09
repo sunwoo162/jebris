@@ -5,9 +5,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import jebris.util.Json;
 /** Local command selection/confirmation only. Policies and writes stay in existing workspace APIs. */
 public final class WorkspaceCommands {
  public static final class Refused extends RuntimeException {private static final long serialVersionUID=1L;}
@@ -26,7 +28,8 @@ public final class WorkspaceCommands {
  private static Optional<Answer> result(String text){return Optional.of(new Answer(text,Map.of()));}
  public Optional<Answer> answerDetailed(String raw,long member,String session){
   if(!recognize||raw==null)return Optional.empty();String text=raw.strip(),lower=text.toLowerCase(Locale.ROOT);
-  String command=lower.startsWith("evidence.declare_artifact")||lower.contains("증빙 선언")?"evidence.declare_artifact":
+  String command=lower.startsWith("evidence.bind_submission")||lower.contains("제출 증빙 바인딩")?"evidence.bind_submission":
+   lower.startsWith("evidence.declare_artifact")||lower.contains("증빙 선언")?"evidence.declare_artifact":
    (lower.contains("증빙")&&(lower.contains("ai")||lower.contains("인공지능")))||lower.startsWith("evidence.ai_usage")?"evidence.ai_usage":
    lower.contains("공고")&&(lower.contains("찾")||lower.contains("목록"))||lower.startsWith("opportunity.search")?"opportunity.search":
    (lower.contains("준비해")&&(lower.contains("공고")||text.contains("OPP-")))||lower.startsWith("prep.request")?"prep.request":
@@ -35,7 +38,7 @@ public final class WorkspaceCommands {
    lower.contains("스크럼 초안")||lower.startsWith("team.scrum_draft")?"team.scrum_draft":
    lower.contains("회사 현황")||lower.startsWith("company.status")?"company.status":
    lower.contains("포트폴리오 만들")||lower.startsWith("portfolio.build")?"portfolio.build":null;
-  boolean confirm=List.of("확인","실행","다시 확인").contains(text)||text.startsWith("확인 ART-")||text.startsWith("다시 확인 ART-"),cancel=text.equals("취소");
+  boolean confirm=List.of("확인","실행","다시 확인").contains(text)||text.startsWith("확인 ART-")||text.startsWith("다시 확인 ART-")||text.startsWith("확인 SUB-")||text.startsWith("다시 확인 SUB-"),cancel=text.equals("취소");
   String key=member+":"+session;State state;
   synchronized(sessions){
    state=sessions.get(key);
@@ -47,14 +50,15 @@ public final class WorkspaceCommands {
   }
   try{
    if(cancel){if(state.uncertain)return result("이전 요청의 결과를 먼저 확인해야 해요. 같은 요청은 다시 확인이라고 말씀해 주세요.");state.pending=null;return result("워크스페이스 실행 요청을 취소했어요.");}
-   if(confirm){if(state.uncertain&&!text.startsWith("다시 확인"))return result("이전 요청의 결과를 확인하려면 다시 확인이라고 말씀해 주세요.");Pending p=state.pending;if(p==null)return result("확인할 워크스페이스 요청이 없어요.");if(p.command.equals("evidence.declare_artifact")&&!text.equals(declarationConfirmation(p,state.uncertain)))return result(declarationConfirmation(p,state.uncertain)+"이라고 말씀해 현재 선언을 확인해 주세요.");if(!p.command.equals("evidence.declare_artifact")&&!List.of("확인","실행","다시 확인").contains(text))return result("이 확인 문구는 현재 요청과 일치하지 않아요.");if(clock.millis()>p.expires&&!state.uncertain){state.pending=null;state.uncertain=false;return result("확인 시간이 지났어요. 원장 기록을 확인한 뒤 다시 요청해 주세요.");}
-    Map<String,Object> result;try{result=call(p.command,member,p.input);}catch(Exception e){Throwable cause=e;while(cause.getCause()!=null)cause=cause.getCause();if(cause instanceof Refused){state.pending=null;state.uncertain=false;return result("현재 기록으로 실행할 수 없어요. 최신 공고나 기획안을 다시 확인해 주세요.");}state.uncertain=true;return result(p.command.equals("evidence.declare_artifact")?"요청 결과를 확인하지 못했어요. 같은 선언의 재확인 문구를 사용하면 같은 멱등 키로 확인해요: "+declarationConfirmation(p,true):"요청 결과를 확인하지 못했어요. 자동으로 다시 보내지 않아요. 같은 요청을 확인하려면 다시 확인이라고 말씀해 주세요.");}
+   if(confirm){if(state.uncertain&&!text.startsWith("다시 확인"))return result("이전 요청의 결과를 확인하려면 다시 확인이라고 말씀해 주세요.");Pending p=state.pending;if(p==null)return result("확인할 워크스페이스 요청이 없어요.");if((p.command.equals("evidence.declare_artifact")||p.command.equals("evidence.bind_submission"))&&!text.equals(writeConfirmation(p,state.uncertain)))return result(writeConfirmation(p,state.uncertain)+"이라고 말씀해 현재 요청을 확인해 주세요.");if(!p.command.startsWith("evidence.")&&!List.of("확인","실행","다시 확인").contains(text))return result("이 확인 문구는 현재 요청과 일치하지 않아요.");if(clock.millis()>p.expires&&!state.uncertain){state.pending=null;state.uncertain=false;return result("확인 시간이 지났어요. 원장 기록을 확인한 뒤 다시 요청해 주세요.");}
+    Map<String,Object> result;try{result=call(p.command,member,p.input);}catch(Exception e){Throwable cause=e;while(cause.getCause()!=null)cause=cause.getCause();if(cause instanceof Refused){state.pending=null;state.uncertain=false;return result("현재 기록으로 실행할 수 없어요. 최신 공고나 기획안을 다시 확인해 주세요.");}state.uncertain=true;return result(p.command.startsWith("evidence.")?"요청 결과를 확인하지 못했어요. 같은 입력을 재확인해요: "+writeConfirmation(p,true):"요청 결과를 확인하지 못했어요. 자동으로 다시 보내지 않아요. 같은 요청을 확인하려면 다시 확인이라고 말씀해 주세요.");}
     state.pending=null;state.uncertain=false;
     if(p.command.equals("prep.request"))return result("준비 요청을 저장했어요. 기획안 보여줘 "+result.get("requestId")+"라고 말씀해 주세요.");
     if(p.command.equals("evidence.declare_artifact"))return result("AI 사용 선언을 기록했어요. 시스템 검증이나 제출 승인이 아니므로 규정과 증빙은 직접 검토해 주세요.");
+    if(p.command.equals("evidence.bind_submission"))return result("제출 증빙 연결 기록을 저장했어요. 파일 해시 검증이나 제출 승인이 아니므로 제출본과 연결 내용을 직접 확인해 주세요.");
     return result(decisionReceipt(result));
    }
-   if(state.pending!=null&&state.uncertain&&(command.equals("prep.request")||command.equals("proposal.decide")||command.equals("evidence.declare_artifact")))return result("이전 요청의 결과를 먼저 확인해 주세요. 다시 확인은 같은 요청을 사용해요.");
+   if(state.pending!=null&&state.uncertain&&(command.equals("prep.request")||command.equals("proposal.decide")||command.equals("evidence.declare_artifact")||command.equals("evidence.bind_submission")))return result("이전 요청의 결과를 먼저 확인해 주세요. 다시 확인은 같은 요청을 사용해요.");
    if(command!=null&&!state.uncertain)state.pending=null;
    if(command.equals("evidence.declare_artifact")){
     String project=one(text,"(?<![A-Za-z0-9_-])(?:PRJ|IN)-[A-Za-z0-9_-]{1,75}(?![A-Za-z0-9_-])"),artifact=one(text,"(?<![A-Za-z0-9_-])ART-[A-Za-z0-9_-]{1,76}(?![A-Za-z0-9_-])");
@@ -70,6 +74,14 @@ public final class WorkspaceCommands {
     state.pending=new Pending("evidence.declare_artifact",input,clock.millis()+300000);state.uncertain=false;
     String label=Boolean.TRUE.equals(declaration)?"AI 사용":Boolean.FALSE.equals(declaration)?"AI 미사용":"미확인";
     return Optional.of(new Answer(project+" · "+artifact+" · "+label+" 선언을 기록할까요? 산출물 해시 "+found.get("digest")+"와 현재 프로젝트 문맥을 확인했어요. 실제 제출 승인이나 규정 준수 판정은 아니에요. 아래 확인 문구를 사용해 실행하거나 취소해 주세요.",Map.of("kind","ai-artifact-declaration-confirmation","projectId",project,"artifactId",artifact,"digest",found.get("digest"),"aiAssisted",declaration)));
+   }
+   if(command.equals("evidence.bind_submission")){
+    Map<String,Object> input;try{input=parseSubmissionInput(text);}catch(RuntimeException invalid){return result("manifest JSON을 고정 계약 형식으로 제공해 주세요. 개인정보나 원본 파일은 입력하지 않아요.");}
+    Map<String,Object> card=cast(call("evidence.ai_usage",member,Map.of("projectId",input.get("projectId"))).get("card"));
+    Map<String,Map<String,Object>> nativeById=new java.util.HashMap<>(),activityById=new java.util.HashMap<>();for(Object row:(List<?>)card.get("nativeArtifacts")){Map<String,Object> item=cast(row);nativeById.put((String)item.get("artifactId"),item);}for(Object row:(List<?>)card.get("items")){Map<String,Object> item=cast(row);activityById.put((String)item.get("activityId"),item);}
+    for(Object fileRaw:(List<?>)input.get("files")){Map<String,Object> file=cast(fileRaw);for(Object refRaw:(List<?>)file.get("artifacts")){Map<String,Object> ref=cast(refRaw),item=nativeById.get(ref.get("artifactId"));if(item==null||!Boolean.TRUE.equals(item.get("currentContext"))||!ref.get("digest").equals(item.get("digest")))return result("현재 문맥의 산출물과 digest가 일치하지 않아 연결 요청을 만들지 않았어요.");}for(Object id:(List<?>)file.get("activityIds"))if(!activityById.containsKey(id))return result("현재 증빙에서 확인되지 않는 활동 ID가 있어요.");}
+    String digest=hash(writeCanonical(input));state.pending=new Pending("evidence.bind_submission",input,clock.millis()+300000);state.uncertain=false;
+    return Optional.of(new Answer(input.get("projectId")+" · "+input.get("submissionId")+" · 파일 "+((List<?>)input.get("files")).size()+"개 · manifest "+digest+"를 기록할까요? 파일 해시와 제출 권한은 검증되지 않아요. 실행하려면 버튼의 확인 문구를 사용해 주세요.",Map.of("kind","ai-submission-bind-confirmation","projectId",input.get("projectId"),"submissionId",input.get("submissionId"),"digest",digest,"fileCount",((List<?>)input.get("files")).size())));
    }
    if(command.equals("evidence.ai_usage")){
     String project=one(text,"(?<![A-Za-z0-9_-])(?:PRJ|IN)-[A-Za-z0-9_-]{1,75}(?![A-Za-z0-9_-])"),submission=one(text,"(?<![A-Za-z0-9_-])SUB-[A-Za-z0-9_-]{4,76}(?![A-Za-z0-9_-])");
@@ -101,7 +113,10 @@ public final class WorkspaceCommands {
   if(receipt.get("pendingWorkIntentId") instanceof String intent)message+=" 업무 연결 대기: "+intent+". 처리 상태는 포털에서 확인해 주세요.";
   return message;
  }
- private static String declarationConfirmation(Pending pending,boolean retry){String ai=Boolean.TRUE.equals(pending.input.get("aiAssisted"))?"AI 사용":Boolean.FALSE.equals(pending.input.get("aiAssisted"))?"AI 미사용":"미확인";return (retry?"다시 확인 ":"확인 ")+pending.input.get("artifactId")+" "+pending.input.get("digest")+" "+ai;}
+ private static String writeConfirmation(Pending pending,boolean retry){String prefix=retry?"다시 확인 ":"확인 ";if(pending.command.equals("evidence.declare_artifact")){String ai=Boolean.TRUE.equals(pending.input.get("aiAssisted"))?"AI 사용":Boolean.FALSE.equals(pending.input.get("aiAssisted"))?"AI 미사용":"미확인";return prefix+pending.input.get("artifactId")+" "+pending.input.get("digest")+" "+ai;}return prefix+pending.input.get("submissionId")+" "+hash(writeCanonical(pending.input));}
+ private static Map<String,Object> parseSubmissionInput(String text){String prefix="evidence.bind_submission",marker="제출 증빙 바인딩";int start=text.toLowerCase(Locale.ROOT).startsWith(prefix)?prefix.length():text.indexOf(marker)+marker.length();if(start<0)throw new IllegalArgumentException();String raw=text.substring(start).strip();Map<String,Object> input=cast(Json.parse(raw));if(!input.keySet().equals(Set.of("projectId","schemaVersion","submissionId","projectVersion","files")))throw new IllegalArgumentException();String project=String.valueOf(input.get("projectId")),submission=String.valueOf(input.get("submissionId"));if(!project.matches("[A-Za-z0-9_-]{1,80}")||!submission.matches("SUB-[A-Za-z0-9_-]{4,76}")||!Long.valueOf(1).equals(input.get("schemaVersion"))||!(input.get("projectVersion") instanceof Number version)||version.longValue()<1||version.longValue()>9007199254740991L||version.doubleValue()!=version.longValue()||!(input.get("files") instanceof List<?> files)||files.isEmpty()||files.size()>20)throw new IllegalArgumentException();Set<String> fileIds=new java.util.HashSet<>();for(Object rawFile:files){Map<String,Object> file=cast(rawFile);if(!file.keySet().equals(Set.of("fileId","digest","artifacts","activityIds"))||!(file.get("fileId") instanceof String id)||!id.matches("FILE-[A-Za-z0-9_-]{1,75}")||!fileIds.add(id)||!(file.get("digest") instanceof String hash)||!hash.matches("sha256:[a-f0-9]{64}")||!(file.get("artifacts") instanceof List<?> artifacts)||artifacts.size()>20||!(file.get("activityIds") instanceof List<?> activityIds)||activityIds.size()>100||artifacts.isEmpty()&&activityIds.isEmpty())throw new IllegalArgumentException();Set<String> refs=new java.util.HashSet<>();for(Object rawRef:artifacts){Map<String,Object> ref=cast(rawRef);if(!ref.keySet().equals(Set.of("artifactId","digest"))||!(ref.get("artifactId") instanceof String artifact)||!artifact.matches("ART-[A-Za-z0-9_-]{1,76}")||!refs.add(artifact)||!(ref.get("digest") instanceof String artifactDigest)||!artifactDigest.matches("sha256:[a-f0-9]{64}"))throw new IllegalArgumentException();}Set<String> activities=new java.util.HashSet<>();for(Object activity:activityIds)if(!(activity instanceof String activityId)||activityId.length()>160||!activityId.matches("[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}")||!activities.add(activityId))throw new IllegalArgumentException();}return input;}
+ private static String writeCanonical(Object value){if(value instanceof Map<?,?> map)return "{"+map.keySet().stream().map(String::valueOf).sorted().map(key->Json.stringify(key)+":"+writeCanonical(map.get(key))).collect(java.util.stream.Collectors.joining(","))+"}";if(value instanceof List<?> list)return "["+list.stream().map(WorkspaceCommands::writeCanonical).collect(java.util.stream.Collectors.joining(","))+"]";return Json.stringify(value);}
+ private static String hash(String value){try{return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
  private static int count(String value,String expression){var m=Pattern.compile(expression).matcher(value);int count=0;while(m.find())count++;return count;}
  private static int selection(String text){var m=Pattern.compile("(?<![0-9])([1-3])번\s*기획안|첫 번째 기획안|두 번째 기획안|세 번째 기획안").matcher(text);if(!m.find())return 0;String word=m.group();int selected=word.startsWith("첫")?1:word.startsWith("두")?2:word.startsWith("세")?3:Integer.parseInt(m.group(1));return m.find()?0:selected;}
  private static String label(String decision){return switch(decision){case "approve"->"승인";case "reject"->"반려";case "rework"->"보완";case "defer"->"보류";default->throw new IllegalArgumentException();};}
