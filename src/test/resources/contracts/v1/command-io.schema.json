@@ -1,0 +1,944 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.careeron.invalid/contracts/v1/command-io.schema.json",
+  "type": "object",
+  "properties": {
+    "command": {
+      "enum": [
+        "prep.request",
+        "proposal.list",
+        "proposal.decide",
+        "team.scrum_draft",
+        "company.status",
+        "portfolio.build",
+        "proposal.get",
+        "evidence.ai_usage"
+      ]
+    },
+    "direction": {
+      "enum": [
+        "input",
+        "result"
+      ]
+    },
+    "value": {},
+    "schemaVersion": {
+      "const": 1
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "command",
+    "direction",
+    "value"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "preparationResult": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "requestId": {
+          "$ref": "./common.schema.json#/$defs/requestKey"
+        },
+        "taskId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "state": {
+          "const": "proposal_ready"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "proposalIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "taskId",
+        "state",
+        "updatedAt",
+        "proposalIds"
+      ],
+      "additionalProperties": false
+    },
+    "decisionResult": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "decisionId": {
+          "type": "string",
+          "pattern": "^DEC-[a-f0-9-]{36}$"
+        },
+        "createdTaskIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "maxItems": 1
+        },
+        "pendingWorkIntentId": {
+          "type": "string",
+          "pattern": "^WINT-[a-f0-9-]{36}$"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "decisionId",
+        "createdTaskIds"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "pendingWorkIntentId"
+            ]
+          },
+          "then": {
+            "properties": {
+              "createdTaskIds": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "proposalListInput": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "$ref": "./common.schema.json#/$defs/requestKey"
+        },
+        "userRef": {
+          "$ref": "./common.schema.json#/$defs/userRef"
+        }
+      },
+      "required": [
+        "requestId",
+        "userRef"
+      ],
+      "additionalProperties": false
+    },
+    "scrumInput": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "actorRef": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "required": [
+        "projectId",
+        "actorRef",
+        "date"
+      ],
+      "additionalProperties": false
+    },
+    "scrumResult": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "projectId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "actorRef": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "sourceDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "did": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "citations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "activityId": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "activityId",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 4,
+                "minItems": 1
+              }
+            },
+            "required": [
+              "text",
+              "citations"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 20
+        },
+        "generatedWithAi": {
+          "const": false
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "projectId",
+        "actorRef",
+        "date",
+        "sourceDate",
+        "did",
+        "generatedWithAi",
+        "truncated"
+      ],
+      "additionalProperties": false
+    },
+    "companyInput": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "companyResult": {
+      "type": "object",
+      "properties": {
+        "observedAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "organization": {
+          "type": "object",
+          "properties": {
+            "roles": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "manuals": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "departments": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "maxItems": 1000
+            },
+            "registered": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "active": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "recordedTrainingComplete": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "actualModelCompetenceVerified": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "roles",
+            "manuals",
+            "departments",
+            "registered",
+            "active",
+            "recordedTrainingComplete",
+            "actualModelCompetenceVerified"
+          ],
+          "additionalProperties": true
+        },
+        "operations": {
+          "type": "object",
+          "properties": {
+            "lastManagementCycleAt": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "recentCycleObserved": {
+              "type": "boolean"
+            },
+            "queued": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "running": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "lastManagementCycleAt",
+            "recentCycleObserved",
+            "queued",
+            "running"
+          ],
+          "additionalProperties": true
+        },
+        "productionReady": {
+          "type": "boolean"
+        },
+        "liveModelsEnabled": {
+          "type": "boolean"
+        },
+        "externalAuthorized": {
+          "type": "boolean"
+        },
+        "additionalSpendAuthorizedKrw": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "companyHealthIndex": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "observedAt",
+        "organization",
+        "operations",
+        "productionReady",
+        "liveModelsEnabled",
+        "externalAuthorized",
+        "additionalSpendAuthorizedKrw",
+        "companyHealthIndex"
+      ],
+      "additionalProperties": true
+    },
+    "portfolioInput": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "postingId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"
+        },
+        "postingVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "templateId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"
+        },
+        "templateVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "idempotencyKey": {
+          "$ref": "./common.schema.json#/$defs/requestKey"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "postingId",
+        "postingVersion",
+        "templateId",
+        "templateVersion",
+        "idempotencyKey"
+      ],
+      "additionalProperties": false
+    },
+    "portfolioResult": {
+      "allOf": [
+        {
+          "$ref": "./portfolio-tool.schema.json"
+        },
+        {
+          "if": {
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "draftId",
+                  "state",
+                  "visibility"
+                ],
+                "properties": {
+                  "draftId": {
+                    "$ref": "./common.schema.json#/$defs/id"
+                  },
+                  "state": {
+                    "const": "DRAFT"
+                  },
+                  "visibility": {
+                    "const": "private"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "proposalGetInput": {
+      "type": "object",
+      "required": [
+        "proposalId",
+        "userRef"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "proposalId": {
+          "type": "string",
+          "pattern": "^PRP-[a-f0-9]{40}$"
+        },
+        "userRef": {
+          "$ref": "./common.schema.json#/$defs/userRef"
+        },
+        "version": {
+          "$ref": "./common.schema.json#/$defs/revision"
+        }
+      }
+    },
+    "aiUsageEvidenceInput": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "submissionId": {
+          "type": "string",
+          "pattern": "^SUB-[A-Za-z0-9_-]{4,76}$"
+        }
+      },
+      "required": [
+        "projectId"
+      ],
+      "additionalProperties": false
+    },
+    "aiUsageEvidenceResult": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "projectId",
+        "items",
+        "totals",
+        "nativeArtifacts",
+        "nativeTotals",
+        "submission",
+        "rules",
+        "comparison",
+        "submissionAuthorized",
+        "generatedWithAi"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "projectId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "coverage": {
+          "enum": [
+            "recorded_commits_and_design_versions"
+          ]
+        },
+        "nativeArtifactCoverage": {
+          "enum": [
+            "recorded_declarations_and_unknowns",
+            "not_recorded"
+          ]
+        },
+        "declarationVerifiedBySystem": {
+          "const": false
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 1000
+        },
+        "totals": {
+          "type": "object",
+          "required": [
+            "records",
+            "assisted",
+            "unassisted",
+            "unknown"
+          ],
+          "properties": {
+            "records": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "assisted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unassisted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": true
+        },
+        "nativeArtifacts": {
+          "type": "array",
+          "maxItems": 1000
+        },
+        "nativeTotals": {
+          "type": "object",
+          "required": [
+            "records",
+            "assisted",
+            "unassisted",
+            "unknown"
+          ],
+          "properties": {
+            "records": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "assisted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unassisted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": true
+        },
+        "submission": {},
+        "unknownRatio": {
+          "type": "object",
+          "required": [
+            "numerator",
+            "denominator",
+            "value"
+          ],
+          "properties": {
+            "numerator": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "denominator": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "value": {}
+          },
+          "additionalProperties": true
+        },
+        "rules": {
+          "type": "object"
+        },
+        "comparison": {
+          "type": "object",
+          "required": [
+            "status",
+            "complianceVerified",
+            "outputPermissionVerified"
+          ],
+          "properties": {
+            "status": {
+              "const": "needs_review"
+            },
+            "complianceVerified": {
+              "const": false
+            },
+            "outputPermissionVerified": {
+              "const": false
+            }
+          },
+          "additionalProperties": true
+        },
+        "submissionAuthorized": {
+          "const": false
+        },
+        "generatedWithAi": {
+          "const": false
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "prep.request"
+          },
+          "direction": {
+            "const": "input"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./prep-request.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "prep.request"
+          },
+          "direction": {
+            "const": "result"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/preparationResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "proposal.list"
+          },
+          "direction": {
+            "const": "input"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/proposalListInput"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "proposal.list"
+          },
+          "direction": {
+            "const": "result"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/preparationResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "proposal.decide"
+          },
+          "direction": {
+            "const": "input"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./decision.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "proposal.decide"
+          },
+          "direction": {
+            "const": "result"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/decisionResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "team.scrum_draft"
+          },
+          "direction": {
+            "const": "input"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/scrumInput"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "team.scrum_draft"
+          },
+          "direction": {
+            "const": "result"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/scrumResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "company.status"
+          },
+          "direction": {
+            "const": "input"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/companyInput"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "company.status"
+          },
+          "direction": {
+            "const": "result"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/companyResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "portfolio.build"
+          },
+          "direction": {
+            "const": "input"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/portfolioInput"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "portfolio.build"
+          },
+          "direction": {
+            "const": "result"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/portfolioResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "proposal.get"
+          },
+          "direction": {
+            "const": "input"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/proposalGetInput"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "proposal.get"
+          },
+          "direction": {
+            "const": "result"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./proposal.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "evidence.ai_usage"
+          },
+          "direction": {
+            "const": "input"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/aiUsageEvidenceInput"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "evidence.ai_usage"
+          },
+          "direction": {
+            "const": "result"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/aiUsageEvidenceResult"
+          }
+        }
+      }
+    }
+  ]
+}
