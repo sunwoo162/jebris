@@ -17,6 +17,18 @@
   if(card.rules.deadlineElapsed)section.appendChild(el('p','규정의 공식 마감이 지났어요. 이 표로 제출하거나 실행할 수 없어요.'));
   parent.appendChild(section);return true;
  }
+ function renderDeclaration(parent,card){
+  if(!card||card.kind!=='ai-artifact-declaration-confirmation')return false;
+  var section=el('section');section.className='workspace-command-evidence';section.style.overflowWrap='anywhere';
+  var state=card.aiAssisted===true?'AI 사용':card.aiAssisted===false?'AI 미사용':'미확인';
+  section.appendChild(el('h3','산출물 AI 사용 선언 확인'));
+  section.appendChild(el('p',card.projectId+' · '+card.artifactId+' · '+state));
+  section.appendChild(el('p','해시 '+card.digest));
+  section.appendChild(el('p','이 기록은 제공자 선언이에요. 시스템 검증이나 제출 승인이 아니에요.'));
+  function fill(label,value){var button=el('button',label);button.type='button';button.addEventListener('click',function(){var input=document.getElementById('textInput');if(input){input.value=value;input.focus();}});section.appendChild(button);}
+  fill('이 선언 확인','확인 '+card.artifactId+' '+card.digest+' '+state);fill('취소','취소');
+  parent.appendChild(section);return true;
+ }
  function render(parent,card){
   if(card&&card.kind==='scrum-draft'){
    var section=el('section');section.className='workspace-command-scrum';section.style.overflowWrap='anywhere';
@@ -29,6 +41,7 @@
    parent.appendChild(section);return true;
   }
   if(card&&card.kind==='ai-usage-evidence')return renderEvidence(parent,card);
+  if(card&&card.kind==='ai-artifact-declaration-confirmation')return renderDeclaration(parent,card);
   if(!card||card.kind!=='proposal-comparison'||!Array.isArray(card.proposals)||card.proposals.length<2||card.proposals.length>3)return false;
   var section=el('section');section.className='workspace-command-comparison';section.style.overflowWrap='anywhere';section.appendChild(el('h3','기획안 비교'));section.appendChild(el('p',card.goal));section.appendChild(el('p',card.currentApproach));
   card.proposals.forEach(function(p,index){var article=el('article');article.appendChild(el('h4',(index+1)+'번 기획안 · '+p.proposalId+' · v'+p.version));article.appendChild(el('p',p.title));article.appendChild(el('p',p.tradeoffs));list(article,'진행 단계',p.steps);list(article,'확인 근거',p.evidence,function(e){return e.claim+' · '+(e.evidenceRefs||[]).join(', ');});list(article,'가정',p.assumptions);

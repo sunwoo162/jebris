@@ -43,6 +43,23 @@ public final class WorkspaceCommandGateway implements WorkspaceCommands.Port {
   HttpRequest request=HttpRequest.newBuilder(backend.resolve(path)).timeout(Duration.ofSeconds(5)).header("Accept","application/json").header("Authorization","Bearer "+access).GET().build();
   return exchange.apply(request).thenApply(response->{if(response.status()!=200||response.body().contains(access))throw new PreparationClient.Unavailable();Map<String,Object> body=Json.asMap(Json.parse(response.body()));if(body==null)throw new PreparationClient.Unavailable();return body;});
  }
+ private CompletableFuture<Map<String,Object>> declareArtifact(long member,Map<String,Object> input){
+  String project=id(input,"projectId","[A-Za-z0-9_-]{1,80}"),artifact=id(input,"artifactId","ART-[A-Za-z0-9_-]{1,76}"),digest=id(input,"digest","sha256:[a-f0-9]{64}");
+  if(!Long.valueOf(1).equals(input.get("schemaVersion"))||!(input.get("aiAssisted") instanceof Boolean||"unknown".equals(input.get("aiAssisted")))||!evidenceProjects.test(member,project))throw new PreparationClient.Unavailable();
+  String access=token.get();
+  return raw("/v1/projects/"+project+"/ai-usage-evidence",access).thenCompose(current->{
+   Map<String,Object> view=AiUsageEvidenceView.project(current,project,null),card=Json.asMap(view.get("card"));Object rows=card.get("nativeArtifacts");if(!(rows instanceof List<?> artifacts))throw new PreparationClient.Unavailable();Map<String,Object> found=null;
+   for(Object row:artifacts){Map<String,Object> item=Json.asMap(row);if(artifact.equals(item.get("artifactId"))){if(found!=null)throw new PreparationClient.Unavailable();found=item;}}
+   Object declaration=input.get("aiAssisted");boolean first="not_declared".equals(found==null?null:found.get("declarationBasis")),sameRetry="ingested_artifact_declaration".equals(found==null?null:found.get("declarationBasis"))&&declaration.equals(found.get("aiAssisted"));
+   if(found==null||!Boolean.TRUE.equals(found.get("currentContext"))||(!first&&!sameRetry)||!digest.equals(found.get("digest")))throw new PreparationClient.Unavailable();
+   Map<String,Object> body=Map.of("schemaVersion",1,"artifactId",artifact,"digest",digest,"aiAssisted",declaration);
+   String key="jebris-f4-"+hash(project+"|"+artifact+"|"+digest+"|"+declaration);
+   if(backend==null||access==null||!access.matches("[A-Za-z0-9_-]{32,256}"))throw new PreparationClient.Unavailable();
+   HttpRequest request=HttpRequest.newBuilder(backend.resolve("/v1/projects/"+project+"/ai-usage-evidence/artifacts")).timeout(Duration.ofSeconds(5)).header("Accept","application/json").header("Content-Type","application/json; charset=utf-8").header("Authorization","Bearer "+access).header("Idempotency-Key",key).POST(HttpRequest.BodyPublishers.ofString(Json.stringify(body),java.nio.charset.StandardCharsets.UTF_8)).build();
+   return exchange.apply(request).thenApply(response->{if(response.status()!=201||response.body().contains(access))throw new PreparationClient.Unavailable();Map<String,Object> receipt=Json.asMap(Json.parse(response.body()));if(receipt==null||!Long.valueOf(1).equals(receipt.get("schemaVersion"))||!project.equals(receipt.get("projectId"))||!digest.equals(receipt.get("digest"))||!Boolean.FALSE.equals(receipt.get("submissionAuthorized"))||!Boolean.FALSE.equals(receipt.get("declarationVerifiedBySystem"))||!id(receipt,"recordId","[A-Za-z0-9_-]{1,120}").equals(artifact))throw new PreparationClient.Unavailable();return Map.of("projectId",project,"artifactId",artifact,"digest",digest,"aiAssisted",input.get("aiAssisted"),"declarationVerifiedBySystem",false);});
+  });
+ }
+ private static String hash(String value){try{return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
  private Map<String,Object> result(PreparationClient.Result r){String access=token.get();if(access!=null&&Json.stringify(r.body()).contains(access))throw new PreparationClient.Unavailable();if(r.status()<200||r.status()>299)throw new WorkspaceCommands.Refused();return r.body();}
  @Override public CompletableFuture<Map<String,Object>> call(String command,long member,Map<String,Object> input){
   String ref=owner(member);
@@ -54,6 +71,7 @@ public final class WorkspaceCommandGateway implements WorkspaceCommands.Port {
    case "proposal.decide"->preparation.decide(member,id(input,"proposalId","PRP-[a-f0-9]{40}"),number(input.get("version")),id(input,"digest","sha256:[a-f0-9]{64}"),id(input,"decision","approve|rework|reject|defer")).thenApply(this::result);
    case "team.scrum_draft"->{String project=id(input,"projectId","[A-Za-z0-9_-]{1,80}"),actor=actors.apply(member),date=LocalDate.now(clock.withZone(ZoneId.of("Asia/Seoul"))).toString();if(!PreparationClient.validOpportunity(actor,1))throw new PreparationClient.Unavailable();yield raw("/v1/projects/"+project+"/scrum-draft?actorRef="+java.net.URLEncoder.encode(actor,java.nio.charset.StandardCharsets.UTF_8)+"&date="+date,token.get()).thenApply(body->ScrumDraftView.project(body,project,actor,date));}
    case "evidence.ai_usage"->{String project=id(input,"projectId","[A-Za-z0-9_-]{1,80}"),submission=input.containsKey("submissionId")?id(input,"submissionId","SUB-[A-Za-z0-9_-]{4,76}"):null;if(!evidenceProjects.test(member,project))throw new PreparationClient.Unavailable();yield raw("/v1/projects/"+project+"/ai-usage-evidence"+(submission==null?"":"?submissionId="+submission),token.get()).thenApply(body->AiUsageEvidenceView.project(body,project,submission));}
+   case "evidence.declare_artifact"->declareArtifact(member,input);
    case "company.status"->{String access=companyToken.get();if(!ref.equals(companyRefs.apply(member))||access==null||access.equals(token.get()))throw new PreparationClient.Unavailable();yield raw("/api/company/readiness",access).thenApply(body->{Map<String,Object> org=Json.asMap(body.get("organization")),ops=Json.asMap(body.get("operations"));return Map.of("summary","회사 현황 · 등록 "+count(org.get("registered"))+" · 활성 "+count(org.get("active"))+" · 대기 "+count(ops.get("queued"))+" · 실행 "+count(ops.get("running"))+" · 운영 준비 "+flag(body.get("productionReady")));});}
    default->throw new PreparationClient.Unavailable();
   };
