@@ -24,7 +24,8 @@ import jebris.util.Json;
  * 제브리스의 두뇌.
  * 1) 현재 시각, 사용자 일정, 최근 대화를 넣어 flash-next에 묻는다.
  * 2) LLM은 {"intent","answer","schedule"} JSON으로 답한다.
- * 3) 일정 등록 요청이면 검증 후 SCHEDULE에 저장한다.
+ * 3) 일정 등록 요청이면 검증 후 SCHEDULE에 저장한다. 흐릿하거나 중복이면 저장 전에 묻는다 (ScheduleVoice).
+ * 일정 수정·취소·완료·되돌리기와 재질문 답은 LLM 없이 규칙으로 처리한다 (ScheduleVoice).
  * 4) 대화를 CHAT_LOG에 저장하고, 원하면 supertonic으로 음성을 만든다.
  */
 public class AssistantService {
@@ -36,12 +37,34 @@ public class AssistantService {
     private static final int HISTORY_COUNT = 6;
     private static final int SCHEDULE_DAYS = 14;
 
-    private final JebService jeb = new JebService();
-    private final ScheduleDAO scheduleDAO = new ScheduleDAO();
-    private final ChatLogDAO chatLogDAO = new ChatLogDAO();
+    private final JebService jeb;
+    private final ScheduleDAO scheduleDAO;
+    private final ChatLogDAO chatLogDAO;
+    private final ScheduleVoice scheduleVoice;
+
+    public AssistantService() {
+        this(new JebService(), new ScheduleDAO(), new ChatLogDAO());
+    }
+
+    /** 테스트용 주입 생성자 */
+    AssistantService(JebService jeb, ScheduleDAO scheduleDAO, ChatLogDAO chatLogDAO) {
+        this.jeb = jeb;
+        this.scheduleDAO = scheduleDAO;
+        this.chatLogDAO = chatLogDAO;
+        this.scheduleVoice = new ScheduleVoice(scheduleDAO);
+    }
+
+    /** 현재 시각. 테스트에서 고정한다. */
+    LocalDateTime now() {
+        return LocalDateTime.now(ZONE);
+    }
 
     public AssistantReply handle(Member member, String text, boolean wantVoice) {
-        LocalDateTime now = LocalDateTime.now(ZONE);
+        LocalDateTime now = now();
+        var ruleReply = scheduleVoice.handle(member.getMemberId(), text, now);
+        if (ruleReply.isPresent()) {
+            return finish(member, text, ruleReply.get(), wantVoice);
+        }
         List<Schedule> schedules;
         List<ChatLog> history;
         try {
@@ -88,14 +111,7 @@ public class AssistantService {
                     reply.setIntent("chat");
                     reply.setAnswer("일정 내용을 정확히 알아듣지 못했어요. 날짜, 시간, 할 일을 다시 말씀해 주세요.");
                 } else {
-                    try {
-                        scheduleDAO.insert(s);
-                        reply.setScheduleChanged(true);
-                    } catch (SQLException e) {
-                        e.printStackTrace();
-                        reply.setIntent("chat");
-                        reply.setAnswer("일정을 저장하는 중에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.");
-                    }
+                    reply = scheduleVoice.saveFromModel(member.getMemberId(), text, s, reply.getAnswer(), now);
                 }
             } else if (!"query_schedule".equals(reply.getIntent())) {
                 reply.setIntent("chat");
@@ -104,6 +120,10 @@ public class AssistantService {
         if (reply.getAnswer().isEmpty()) {
             reply.setAnswer("죄송해요, 다시 한 번 말씀해 주시겠어요?");
         }
+        return finish(member, text, reply, wantVoice);
+    }
+
+    private AssistantReply finish(Member member, String text, AssistantReply reply, boolean wantVoice) {
 
         // 4) 대화 저장
         try {
@@ -160,6 +180,8 @@ public class AssistantService {
         sb.append("3. 무엇을 할지(제목)를 알 수 없으면 add_schedule 대신 chat으로 무엇을 등록할지 되묻는다.\n");
         sb.append("4. 일정을 물어보면 intent는 query_schedule이고, 위 일정 목록만 근거로 답한다. 목록에 없으면 없다고 말한다.\n");
         sb.append("5. 그 밖의 대화는 intent를 chat, schedule을 null로 한다. 모르는 사실은 지어내지 않는다.\n");
+        sb.append("6. 일정 수정·취소·완료 요청은 너가 처리하지 않는다. intent는 chat이고, 처리했다고 말하지 말고 ");
+        sb.append("'금요일 축구를 8시로 옮겨줘'처럼 날짜, 일정 이름, 바꿀 시간을 함께 다시 말해 달라고 한다.\n");
         return sb.toString();
     }
 

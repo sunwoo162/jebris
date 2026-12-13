@@ -2,7 +2,8 @@ package jebris.dto;
 
 import java.time.LocalDateTime;
 
-/** CHAT_LOG 테이블 한 행. intent: chat, add_schedule, query_schedule */
+/** CHAT_LOG 테이블 한 행. intent: chat, add_schedule, query_schedule, update_schedule, cancel_schedule,
+ * complete_schedule, undo_schedule, confirm_schedule */
 public class ChatLog {
 
     private long chatId;
