@@ -31,7 +31,6 @@ final class ScheduleVoice {
     static final int PENDING_MINUTES = 5;
     static final int UNDO_MINUTES = 10;
     /** SCHEDULE에는 끝 시각이 없어서 일정 길이를 1시간으로 보고 겹침을 판단한다. */
-    static final int ASSUMED_MINUTES = 60;
     private static final int MAX_CHOICES = 5;
     private static final int MAX_MEMBERS = 2000;
 
@@ -153,7 +152,7 @@ final class ScheduleVoice {
                     reasons.add("날짜나 시간이 정확하지 않아서 먼저 확인할게요.");
                 }
                 List<Schedule> sameDay = sameDay(memberId, draft.getStartAt().toLocalDate());
-                List<Schedule> dups = sameDay.stream().filter(s -> sameTitle(s.getTitle(), draft.getTitle())).toList();
+                List<Schedule> dups = ScheduleClash.duplicates(draft, sameDay);
                 if (!dups.isEmpty()) {
                     Schedule d = dups.get(0);
                     reasons.add("같은 날 '" + d.getTitle() + "' 일정이 이미 "
@@ -502,10 +501,6 @@ final class ScheduleVoice {
         return score;
     }
 
-    private static boolean sameTitle(String a, String b) {
-        return normalize(a).equals(normalize(b));
-    }
-
     private static String normalize(String s) {
         return s == null ? "" : Normalizer.normalize(s, Normalizer.Form.NFC).replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
     }
@@ -516,25 +511,8 @@ final class ScheduleVoice {
                 .toList();
     }
 
-    /** 일정 길이를 1시간으로 보고 시간이 겹치는 다른 예정 일정 */
     private static List<Schedule> conflicts(long memberId, Schedule target, List<Schedule> sameDay) {
-        List<Schedule> result = new ArrayList<>();
-        for (Schedule s : sameDay) {
-            if (s.getScheduleId() == target.getScheduleId() && target.getScheduleId() != 0) {
-                continue;
-            }
-            if (sameTitle(s.getTitle(), target.getTitle()) && s.getStartAt().equals(target.getStartAt())) {
-                continue; // 중복은 따로 알린다
-            }
-            if (s.isTimeUnset() || target.isTimeUnset()) {
-                continue; // 시간 미정 일정은 시간이 겹친다고 볼 수 없다
-            }
-            long gap = Math.abs(java.time.Duration.between(s.getStartAt(), target.getStartAt()).toMinutes());
-            if (gap < ASSUMED_MINUTES) {
-                result.add(s);
-            }
-        }
-        return result;
+        return ScheduleClash.conflicts(target, sameDay);
     }
 
     private static String conflictSentence(List<Schedule> conflicts) {

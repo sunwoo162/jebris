@@ -2,9 +2,12 @@ package jebris.controller;
 
 import java.io.IOException;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -14,6 +17,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jebris.dao.ScheduleDAO;
 import jebris.dto.Member;
 import jebris.dto.Schedule;
+import jebris.service.ScheduleClash;
+import jebris.util.H;
 import jebris.util.Web;
 
 /**
@@ -64,10 +69,22 @@ public class ScheduleServlet extends HttpServlet {
                     }
                     if ("add".equals(action)) {
                         s.setStatus("PLANNED");
+                    } else {
+                        s.setScheduleId(id);
+                    }
+                    // 경고를 본 뒤 날짜·시간·제목을 그대로 두고 다시 누른 경우에만 경고 없이 저장한다
+                    String warning = clashKey(s).equals(Web.param(req, "confirmClash")) ? null : clashWarning(member.getMemberId(), s);
+                    if (warning != null) {
+                        // 중복·겹침은 막지 않고 알린 뒤 한 번 더 눌러야 저장한다
+                        req.setAttribute("clashWarning", warning);
+                        req.setAttribute("clashKey", clashKey(s));
+                        render(req, resp, member, s, null);
+                        return;
+                    }
+                    if ("add".equals(action)) {
                         scheduleDAO.insert(s);
                         Web.flash(req, "일정을 등록했어요.", "ok");
                     } else {
-                        s.setScheduleId(id);
                         if (scheduleDAO.update(s) == 0) {
                             Web.flash(req, "수정할 일정을 찾지 못했어요.", "error");
                         } else {
@@ -116,7 +133,9 @@ public class ScheduleServlet extends HttpServlet {
             status = isStatus(Web.param(req, "backStatus")) ? Web.param(req, "backStatus") : "";
         }
         try {
-            req.setAttribute("schedules", scheduleDAO.findByMember(member.getMemberId(), q, status));
+            List<Schedule> schedules = scheduleDAO.findByMember(member.getMemberId(), q, status);
+            req.setAttribute("schedules", schedules);
+            req.setAttribute("clashLabels", ScheduleClash.labels(schedules));
         } catch (SQLException e) {
             e.printStackTrace();
             req.setAttribute("schedules", Collections.emptyList());
@@ -127,6 +146,34 @@ public class ScheduleServlet extends HttpServlet {
         req.setAttribute("form", form);
         req.setAttribute("error", error);
         Web.view(req, resp, "schedule");
+    }
+
+    static String clashKey(Schedule s) {
+        return s.getStartAt() + "|" + s.getTitle();
+    }
+
+    /** 같은 날 같은 이름의 일정, 1시간 안에 겹치는 일정을 알리는 문구. 없거나 예정이 아니면 null. */
+    private String clashWarning(long memberId, Schedule s) throws SQLException {
+        if (!"PLANNED".equals(s.getStatus())) {
+            return null;
+        }
+        LocalDate day = s.getStartAt().toLocalDate();
+        List<Schedule> sameDay = scheduleDAO.findBetween(memberId, day.atStartOfDay(), day.plusDays(1).atStartOfDay());
+        List<Schedule> dups = ScheduleClash.duplicates(s, sameDay);
+        List<Schedule> conflicts = ScheduleClash.conflicts(s, sameDay);
+        if (dups.isEmpty() && conflicts.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        if (!dups.isEmpty()) {
+            sb.append("같은 날 '").append(dups.get(0).getTitle()).append("' 일정이 이미 있어요(")
+                    .append(H.time(dups.get(0).getStartAt())).append("). ");
+        }
+        if (!conflicts.isEmpty()) {
+            sb.append(conflicts.stream().map(c -> "'" + c.getTitle() + "'(" + H.time(c.getStartAt()) + ")")
+                    .collect(Collectors.joining(", "))).append(" 일정과 시간이 겹쳐요. ");
+        }
+        return sb.append("그래도 저장하려면 '그래도 저장'을 눌러 주세요.").toString();
     }
 
     private Schedule readForm(HttpServletRequest req, long memberId) {

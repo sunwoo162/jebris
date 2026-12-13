@@ -1,5 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="jebris.util.H, jebris.dto.Schedule, java.util.List" %>
+<%@ page import="jebris.util.H, jebris.dto.Schedule, java.util.List, java.util.Map" %>
 <%
     String ctx = request.getContextPath();
     String pageTitle = "일정";
@@ -8,6 +8,9 @@
     List<Schedule> schedules = (List<Schedule>) request.getAttribute("schedules");
     Schedule form = (Schedule) request.getAttribute("form");
     String error = (String) request.getAttribute("error");
+    String clashWarning = (String) request.getAttribute("clashWarning");
+    @SuppressWarnings("unchecked")
+    Map<Long, String> clashLabels = (Map<Long, String>) request.getAttribute("clashLabels");
     String q = (String) request.getAttribute("q");
     String status = (String) request.getAttribute("status");
     boolean dbError = request.getAttribute("dbError") != null;
@@ -42,10 +45,16 @@
             <% if (error != null) { %>
                 <div class="alert alert-error"><%= H.e(error) %></div>
             <% } %>
+            <% if (clashWarning != null) { %>
+                <div class="alert alert-warn"><%= H.e(clashWarning) %></div>
+            <% } %>
             <form method="post" action="<%= ctx %>/schedule" class="form">
                 <input type="hidden" name="action" value="<%= editing ? "update" : "add" %>">
                 <input type="hidden" name="backQ" value="<%= H.e(q) %>">
                 <input type="hidden" name="backStatus" value="<%= H.e(status) %>">
+                <% if (clashWarning != null) { %>
+                    <input type="hidden" name="confirmClash" value="<%= H.e(request.getAttribute("clashKey")) %>">
+                <% } %>
                 <% if (editing) { %>
                     <input type="hidden" name="id" value="<%= form.getScheduleId() %>">
                 <% } %>
@@ -78,7 +87,7 @@
                     </label>
                 <% } %>
                 <div class="form-actions">
-                    <button type="submit" class="btn btn-primary"><%= editing ? "수정 저장" : "등록하기" %></button>
+                    <button type="submit" class="btn btn-primary"><%= clashWarning != null ? "그래도 저장" : editing ? "수정 저장" : "등록하기" %></button>
                     <% if (editing) { %>
                         <a class="btn btn-ghost" href="<%= ctx %>/schedule">취소</a>
                     <% } %>
@@ -118,6 +127,8 @@
                                     <%= H.e(s.getTitle()) %>
                                     <span class="badge badge-<%= s.getStatus() %>"><%= H.statusLabel(s.getStatus()) %></span>
                                     <% if (s.isOverdue()) { %><span class="badge badge-overdue">시간 지남</span><% } %>
+                                    <% String clash = clashLabels == null ? null : clashLabels.get(s.getScheduleId()); %>
+                                    <% if (clash != null) { %><span class="badge badge-clash"><%= H.e(clash) %></span><% } %>
                                 </div>
                                 <% if (s.getMemo() != null) { %>
                                     <div class="s-memo"><%= H.e(s.getMemo()) %></div>
