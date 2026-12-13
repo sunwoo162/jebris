@@ -207,6 +207,7 @@
             time.className = 't-time';
             time.textContent = it.time;
             var body = document.createElement('div');
+            body.className = 't-body';
             var title = document.createElement('div');
             title.className = 't-title';
             title.textContent = it.title;
@@ -217,11 +218,68 @@
                 memo.textContent = it.memo;
                 body.appendChild(memo);
             }
+            var del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'icon-btn t-del';
+            del.setAttribute('aria-label', '일정 삭제');
+            del.title = '삭제';
+            del.textContent = '×';
+            del.addEventListener('click', function () { openDeleteModal(it, del); });
             row.appendChild(time);
             row.appendChild(body);
+            row.appendChild(del);
             todayList.appendChild(row);
         });
     }
+
+    // ---------- 다가오는 일정 삭제 (가운데 확인 창) ----------
+    var deleteModal = $('deleteModal');
+    var deleteTarget = null;
+    var deleteOpener = null;
+
+    function openDeleteModal(it, opener) {
+        deleteTarget = it;
+        deleteOpener = opener;
+        $('deleteDesc').textContent = it.date + ' ' + it.time + ' · ' + it.title;
+        $('deleteOk').disabled = false;
+        deleteModal.hidden = false;
+        $('deleteCancel').focus();
+    }
+
+    function closeDeleteModal() {
+        if (deleteModal.hidden) return;
+        deleteModal.hidden = true;
+        deleteTarget = null;
+        if (deleteOpener && document.body.contains(deleteOpener)) deleteOpener.focus();
+        deleteOpener = null;
+    }
+
+    $('deleteCancel').addEventListener('click', closeDeleteModal);
+    deleteModal.addEventListener('click', function (e) { if (e.target === deleteModal) closeDeleteModal(); });
+    $('deleteOk').addEventListener('click', function () {
+        if (!deleteTarget) return;
+        var it = deleteTarget;
+        $('deleteOk').disabled = true;
+        fetch(ctx + '/api/today', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Accept': 'application/json' },
+            body: 'action=delete&id=' + encodeURIComponent(it.id)
+        })
+            .then(function (res) {
+                if (res.status === 401) { location.href = ctx + '/login'; throw new Error('login'); }
+                return res.json();
+            })
+            .then(function (data) {
+                closeDeleteModal();
+                toast(data.ok ? '일정을 삭제했어요.' : (data.error || '일정을 삭제하지 못했어요.'), data.ok ? 'ok' : 'error');
+                loadToday(false);
+            })
+            .catch(function (e) {
+                if (e.message === 'login') return;
+                closeDeleteModal();
+                toast('일정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.', 'error');
+            });
+    });
 
     function li(cls, text) {
         var el = document.createElement('li');
@@ -539,11 +597,14 @@
     // 입력창 밖에서 Space를 누르면 말하기 시작/멈춤
     document.addEventListener('keydown', function (e) {
         var tag = (document.activeElement && document.activeElement.tagName) || '';
-        if (e.code === 'Space' && !e.repeat && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && tag !== 'BUTTON') {
+        if (e.code === 'Space' && !e.repeat && deleteModal.hidden && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && tag !== 'BUTTON') {
             e.preventDefault();
             micBtn.click();
         }
-        if (e.key === 'Escape') stopAudio();
+        if (e.key === 'Escape') {
+            if (!deleteModal.hidden) { closeDeleteModal(); return; }
+            stopAudio();
+        }
     });
 
     // ---------- 호출: 동작(웹캠 제스처) / 소리(박수 소리) + 제스처 → 기능 연결 ----------

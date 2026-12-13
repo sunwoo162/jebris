@@ -19,7 +19,11 @@ import jebris.service.AssistantService;
 import jebris.util.H;
 import jebris.util.Web;
 
-/** 메인 화면 왼쪽의 '다가오는 일정' (오늘부터 7일) */
+/**
+ * 메인 화면 왼쪽의 '다가오는 일정' (오늘부터 7일)
+ *  GET  /api/today
+ *  POST /api/today action=delete&id=번호  → 본인 일정만 삭제
+ */
 @WebServlet("/api/today")
 public class TodayApiServlet extends HttpServlet {
 
@@ -53,6 +57,26 @@ public class TodayApiServlet extends HttpServlet {
         } catch (SQLException e) {
             e.printStackTrace();
             Web.json(resp, 500, Map.of("ok", false, "error", "일정을 불러오지 못했어요."));
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        Member member = Web.member(req);
+        long id = Web.paramLong(req, "id", 0);
+        if (!"delete".equals(Web.param(req, "action")) || id <= 0) {
+            Web.json(resp, 400, Map.of("ok", false, "error", "잘못된 요청이에요."));
+            return;
+        }
+        try {
+            if (scheduleDAO.delete(member.getMemberId(), id) > 0) {
+                Web.json(resp, 200, Map.of("ok", true));
+            } else {
+                Web.json(resp, 404, Map.of("ok", false, "error", "이미 삭제된 일정이에요."));
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            Web.json(resp, 500, Map.of("ok", false, "error", "일정을 삭제하지 못했어요."));
         }
     }
 }

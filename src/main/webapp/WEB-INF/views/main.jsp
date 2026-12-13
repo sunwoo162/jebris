@@ -167,5 +167,18 @@
             </section>
     </div>
 </main>
+
+<!-- 다가오는 일정 삭제 확인 -->
+<div class="modal-backdrop" id="deleteModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deleteTitle" aria-describedby="deleteDesc">
+        <h3 id="deleteTitle">이 일정을 삭제할까요?</h3>
+        <p class="modal-desc" id="deleteDesc"></p>
+        <p class="modal-note">삭제하면 되돌릴 수 없어요.</p>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="deleteCancel">취소</button>
+            <button type="button" class="btn btn-danger btn-sm" id="deleteOk">삭제</button>
+        </div>
+    </div>
+</div>
 </body>
 </html>
