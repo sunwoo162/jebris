@@ -80,6 +80,11 @@
             <span class="switch-track"><span class="switch-thumb"></span></span>
             <span>“자비스”라고 부르면 듣기</span>
         </label>
+        <label class="switch">
+            <input type="checkbox" id="remindToggle" checked>
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+            <span>일정 10분 전에 알려 주기</span>
+        </label>
 
         <p class="warn" id="speechWarn" hidden>이 브라우저는 음성 인식을 지원하지 않아요. 크롬이나 엣지에서 열거나, 위 입력창을 사용해 주세요.</p>
         <% if (dbError) { %>
