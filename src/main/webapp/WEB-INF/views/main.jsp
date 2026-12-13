@@ -63,7 +63,7 @@
                 <path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 1 2 0 8 8 0 0 1-7 7.94V21a1 1 0 1 1-2 0v-1.56A8 8 0 0 1 4 11.5a1 1 0 1 1 2 0 6 6 0 0 0 12 0Z"/>
             </svg>
         </button>
-        <p class="mic-hint">클릭하거나 <kbd>Space</kbd>를 눌러 말하기</p>
+        <p class="mic-hint">“자비스”라고 부르거나, 클릭하거나 <kbd>Space</kbd>를 눌러 말하기</p>
 
         <form class="text-form" id="textForm" autocomplete="off">
             <input type="text" id="textInput" maxlength="500" placeholder="말 대신 입력해도 돼요">
@@ -74,6 +74,11 @@
             <input type="checkbox" id="voiceToggle" checked>
             <span class="switch-track"><span class="switch-thumb"></span></span>
             <span>음성으로 답하기</span>
+        </label>
+        <label class="switch">
+            <input type="checkbox" id="wakeToggle" checked>
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+            <span>“자비스”라고 부르면 듣기</span>
         </label>
 
         <p class="warn" id="speechWarn" hidden>이 브라우저는 음성 인식을 지원하지 않아요. 크롬이나 엣지에서 열거나, 위 입력창을 사용해 주세요.</p>

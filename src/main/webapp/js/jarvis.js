@@ -47,6 +47,7 @@
         micBtn.classList.toggle('active', state === 'listening');
         micBtn.setAttribute('aria-label', state === 'listening' ? '말하기 멈추기' : '말하기 시작');
         onStateForClap(state);
+        onStateForWake(state);
     }
 
     function toast(msg, type) {
@@ -424,8 +425,115 @@
         if (listening) {
             recognition.stop();
         } else {
-            try { recognition.start(); } catch (e) { /* 이미 시작된 경우 무시 */ }
+            // 이름 부르기 대기를 먼저 끝내야 음성 인식을 새로 시작할 수 있다
+            stopWake(function () {
+                try { recognition.start(); } catch (e) { /* 이미 시작된 경우 무시 */ }
+            });
         }
+    });
+
+    // ---------- 이름으로 부르기: "자비스" ----------
+    //  가만히 있을 때만 이름을 기다리고, 듣거나 생각하거나 말하는 동안은 멈춘다 (자기 목소리에 반응하지 않게).
+    //  "자비스"만 부르면 마이크 버튼을 누른 것처럼 바로 듣고, "자비스 내일 일정 알려줘"처럼 이어 말하면 바로 보낸다.
+    var WAKE_RE = /(자비스|쟈비스|재비스|제비스|자비쓰|제브리스|jarvis)(야|요)?[\s,.!?~]*/i;
+    var WAKE_KEY = 'jebris.wake';
+    var wakeToggle = $('wakeToggle');
+    var wakeRec = null;
+    var wakeOn = false;
+    var wakeAfter = null;
+    var wakeTimer = 0;
+    var wakeFails = 0;
+    var wakeBlocked = false;
+
+    try { if (localStorage.getItem(WAKE_KEY) === '0') wakeToggle.checked = false; } catch (e) { /* 무시 */ }
+
+    if (SR) {
+        wakeRec = new SR();
+        wakeRec.lang = 'ko-KR';
+        wakeRec.continuous = true;
+        wakeRec.interimResults = true;
+        wakeRec.maxAlternatives = 1;
+        wakeRec.onstart = function () { wakeOn = true; };
+        wakeRec.onresult = function (e) {
+            for (var i = e.resultIndex; i < e.results.length; i++) {
+                var r = e.results[i];
+                var text = r[0].transcript;
+                var m = WAKE_RE.exec(text);
+                if (!m) continue;
+                if (!r.isFinal) {
+                    transcript.textContent = text;   // 이름을 들은 순간 화면에 보여 준다
+                    continue;
+                }
+                wakeFails = 0;
+                heardName(text.slice(m.index + m[0].length).trim());
+                return;
+            }
+        };
+        wakeRec.onerror = function (e) {
+            if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+                // 권한이 없거나 아직 화면을 누르지 않았다. 다음 클릭 때 다시 시도한다.
+                wakeBlocked = true;
+                document.addEventListener('pointerdown', function () { wakeBlocked = false; scheduleWake(300); }, { once: true });
+            } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
+                wakeFails++;
+            }
+        };
+        wakeRec.onend = function () {
+            wakeOn = false;
+            var then = wakeAfter;
+            wakeAfter = null;
+            if (then) { then(); return; }
+            scheduleWake(wakeFails ? Math.min(10000, 1000 * wakeFails) : 300);   // 브라우저가 끊어도 다시 기다린다
+        };
+    } else {
+        wakeToggle.disabled = true;
+    }
+
+    function wakeWanted() {
+        return wakeRec && wakeToggle.checked && !wakeBlocked && !document.hidden;
+    }
+    function scheduleWake(delay) {
+        clearTimeout(wakeTimer);
+        wakeTimer = setTimeout(startWake, delay);
+    }
+    function startWake() {
+        if (!wakeWanted() || wakeOn || listening || busy || audio || core.getAttribute('data-state') !== 'idle') return;
+        try { wakeRec.start(); } catch (e) { /* 이미 시작된 경우 무시 */ }
+    }
+    function stopWake(then) {
+        clearTimeout(wakeTimer);
+        if (wakeOn) {
+            wakeAfter = then || null;
+            try { wakeRec.abort(); } catch (e) { wakeAfter = null; if (then) then(); }
+        } else if (then) {
+            then();
+        }
+    }
+    function onStateForWake(state) {
+        if (state === 'idle' || state === 'error') scheduleWake(900);
+        else stopWake();
+    }
+    function heardName(rest) {
+        stopWake(function () {
+            setClapStatus('🎙 “자비스” 호출', true);
+            if (rest.length >= 2) {
+                send(rest);
+            } else if (!busy && !listening) {
+                // 대답 없이 마이크 버튼을 누른 것처럼 바로 듣기 시작한다
+                stopAudio();
+                try { recognition.start(); } catch (e) { scheduleWake(300); }
+            }
+        });
+    }
+
+    wakeToggle.addEventListener('change', function () {
+        try { localStorage.setItem(WAKE_KEY, wakeToggle.checked ? '1' : '0'); } catch (e) { /* 무시 */ }
+        if (wakeToggle.checked) { wakeBlocked = false; scheduleWake(0); }
+        else stopWake();
+    });
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) stopWake();
+        else scheduleWake(300);
     });
 
     // 입력창 밖에서 Space를 누르면 말하기 시작/멈춤
