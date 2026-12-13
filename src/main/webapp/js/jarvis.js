@@ -29,7 +29,16 @@
         speaking: '말하는 중',
         error: '오류'
     };
-    var INTENT_TEXT = { chat: '대화', add_schedule: '일정 등록', query_schedule: '일정 조회' };
+    var INTENT_TEXT = {
+        chat: '대화', add_schedule: '일정 등록', query_schedule: '일정 조회',
+        update_schedule: '일정 변경', cancel_schedule: '일정 취소', complete_schedule: '일정 완료',
+        undo_schedule: '되돌리기', confirm_schedule: '저장 전 확인'
+    };
+    var SCHEDULE_TOAST = {
+        add_schedule: '일정에 등록했어요.', update_schedule: '일정을 옮겼어요.', cancel_schedule: '일정을 취소했어요.',
+        complete_schedule: '완료로 표시했어요.', undo_schedule: '되돌렸어요.'
+    };
+    var STATUS_TEXT = { PLANNED: '예정', DONE: '완료', CANCELED: '취소' };
 
     function setState(state) {
         core.setAttribute('data-state', state);
@@ -90,6 +99,72 @@
     function nowTime() {
         var d = new Date();
         return pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+
+    // ---------- 일정 결과·재질문·확인 카드 (SCHED-01) ----------
+    // 서버가 준 값은 textContent로만 넣는다. 버튼은 같은 대화 경로로 문장을 보낸다.
+    function renderScheduleCard(wrap, card) {
+        if (!card || !Array.isArray(card.items)) return;
+        var box = document.createElement('div');
+        box.className = 'sched-card sched-' + (card.kind || 'result');
+        var list = document.createElement('ul');
+        list.className = 'sched-items';
+        card.items.forEach(function (it, i) {
+            var row = document.createElement('li');
+            row.className = 'sched-item status-' + String(it.status || 'PLANNED').toLowerCase();
+            var title = document.createElement('strong');
+            title.textContent = (card.kind === 'choose' ? (i + 1) + '. ' : '') + (it.title || '');
+            var when = document.createElement('span');
+            when.className = 'sched-when';
+            when.textContent = (it.before ? it.before + ' → ' : '') + (it.date || '') + ' ' + (it.time || '');
+            var status = document.createElement('em');
+            status.textContent = STATUS_TEXT[it.status] || '';
+            row.appendChild(title); row.appendChild(when); row.appendChild(status);
+            if (card.kind === 'choose' && it.say) {
+                var pick = document.createElement('button');
+                pick.type = 'button'; pick.className = 'sched-btn'; pick.textContent = '이 일정';
+                pick.addEventListener('click', function () { send(it.say); });
+                row.appendChild(pick);
+            }
+            list.appendChild(row);
+        });
+        box.appendChild(list);
+        if (Array.isArray(card.conflicts) && card.conflicts.length) {
+            var warn = document.createElement('p');
+            warn.className = 'sched-warn';
+            warn.textContent = '⚠ 겹치는 일정: ' + card.conflicts.map(function (c) { return c.title + ' ' + c.time; }).join(', ');
+            box.appendChild(warn);
+        }
+        if (card.duplicate) {
+            var dup = document.createElement('p');
+            dup.className = 'sched-warn';
+            dup.textContent = '⚠ 같은 날 같은 이름의 일정이 이미 있어요.';
+            box.appendChild(dup);
+        }
+        var actions = document.createElement('div');
+        actions.className = 'sched-actions';
+        var first = card.items[0];
+        if (card.kind === 'result' && first && first.id > 0 && first.status !== 'CANCELED') {
+            var edit = document.createElement('a');
+            edit.className = 'sched-btn'; edit.textContent = '수정';
+            edit.href = ctx + '/schedule?edit=' + encodeURIComponent(first.id);
+            actions.appendChild(edit);
+        }
+        if (card.undo) actions.appendChild(sayButton('되돌리기', '되돌리기', box));
+        (card.buttons || []).forEach(function (b) { actions.appendChild(sayButton(b.label, b.say, box)); });
+        if (actions.childNodes.length) box.appendChild(actions);
+        wrap.appendChild(box);
+    }
+
+    function sayButton(label, say, box) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'sched-btn'; b.textContent = label;
+        b.addEventListener('click', function () {
+            if (busy) return;
+            box.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+            send(say);
+        });
+        return b;
     }
 
     // ---------- 다가오는 일정 ----------
@@ -246,6 +321,9 @@
             .then(function (data) {
                 var bubble = pending.querySelector('.bubble');
                 bubble.textContent = data.answer || data.error || '응답이 비어 있어요.';
+                if (data.schedule) {
+                    try { renderScheduleCard(pending, data.schedule); } catch (cardError) { /* 글 답변은 그대로 쓴다 */ }
+                }
                 if (!data.ok) {
                     pending.classList.add('msg-error');
                     addMeta(pending, '오류 · ' + nowTime());
@@ -258,7 +336,7 @@
 
                 if (data.scheduleChanged) {
                     loadToday(true);
-                    toast('일정에 등록했어요.', 'ok');
+                    toast(SCHEDULE_TOAST[data.intent] || '일정을 반영했어요.', 'ok');
                 }
                 if (data.audio) {
                     playAudio(data.audio);
