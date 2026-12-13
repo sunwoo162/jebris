@@ -15,7 +15,7 @@ import jebris.util.Web;
 /**
  * 음성 인식 결과(텍스트)를 받아 제브리스 답변을 JSON으로 돌려준다.
  * 요청: text=질문, voice=true|false
- * 응답: {ok, answer, intent, audio(base64 mp3), ttsError, scheduleChanged, error}
+ * 응답: {ok, answer, intent, audio(base64 mp3), ttsError, scheduleChanged, error, schedule(결과·재질문·확인 카드, 있을 때만)}
  */
 @WebServlet("/api/chat")
 public class ChatApiServlet extends HttpServlet {
