@@ -1,5 +1,6 @@
 package jebris.service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +26,8 @@ public class ScheduleVoiceTest {
         ambiguousAsksAndChooses();
         completeAndShift();
         vagueAddConfirms();
-        missingTimeAmends();
+        missingTimeSavesUnset();
+        vagueAnswers();
         duplicateAndConflict();
         notACommand();
         pendingExpires();
@@ -113,21 +115,50 @@ public class ScheduleVoiceTest {
         check(f.say("되돌리기").isScheduleChanged() && f.rows.isEmpty(), "undo deletes the new schedule");
     }
 
-    static void missingTimeAmends() {
+    static void missingTimeSavesUnset() {
         Fixture f = new Fixture();
-        f.modelReply = add("도서관 가기", "2026-12-15 09:00");
-        check(!f.say("내일 도서관 가기 등록해줘").isScheduleChanged(), "no time asks first");
-        AssistantReply r = f.say("오후 3시");
-        check(r.isScheduleChanged() && f.rows.get(0).getStartAt().equals(LocalDateTime.of(2026, 12, 15, 15, 0)), "answering a time saves it");
+        // 모델이 09:00을 지어내도 사용자가 시각을 말하지 않았으면 시간 미정으로 저장한다
+        f.modelReply = add("축구", "2026-12-18 09:00");
+        AssistantReply r = f.say("금요일 축구 등록해줘");
+        check(r.isScheduleChanged() && f.rows.size() == 1, "no time saves right away");
+        Schedule soccer = f.rows.get(0);
+        check(soccer.isTimeUnset() && soccer.getStartAt().toLocalDate().equals(LocalDate.of(2026, 12, 18)),
+                "saved as time unset: " + soccer.getStartAt());
+        check(r.getAnswer().contains("미정") && !r.getAnswer().contains("9시"), "answer says time is unset: " + r.getAnswer());
+        check("시간 미정".equals(item(r.getScheduleCard(), 0).get("time")), "card shows time unset");
+        check("시간 미정".equals(jebris.util.H.time(soccer.getStartAt())), "pages show time unset");
+        check(AssistantService.parseDateTime("2026-12-19").toLocalTime().equals(Schedule.TIME_UNSET), "date-only model output is unset");
 
-        f.modelReply = add("체육관", "2026-12-16 09:00");
-        f.say("모레 체육관 가기 등록해줘");
+        f.add("스터디", 2026, 12, 18, 23, 0);
+        f.modelReply = add("영화", "2026-12-18 09:00");
+        AssistantReply movie = f.say("금요일 영화 보기 등록해줘");
+        check(((List<?>) movie.getScheduleCard().get("conflicts")).isEmpty(), "unset never conflicts");
+        check(f.say("금요일 11시 일정 취소해줘").isScheduleChanged() && soccer.isTimeUnset() && "PLANNED".equals(soccer.getStatus()),
+                "a spoken time never matches an unset schedule");
+
+        AssistantReply shift = f.say("축구 1시간 미뤄줘");
+        check(!shift.isScheduleChanged() && shift.getAnswer().contains("미정") && soccer.isTimeUnset(), "cannot shift an unset time");
+        f.say("축구를 토요일로 옮겨줘");
+        check(soccer.isTimeUnset() && soccer.getStartAt().getDayOfMonth() == 19, "moving the date keeps time unset");
+        f.say("축구를 오후 8시로 옮겨줘");
+        check(soccer.getStartAt().equals(LocalDateTime.of(2026, 12, 19, 20, 0)), "setting a time fixes it: " + soccer.getStartAt());
+    }
+
+    static void vagueAnswers() {
+        Fixture f = new Fixture();
+        f.modelReply = add("도서관 가기", "2026-12-21 09:00");
+        check(!f.say("다음 주쯤 도서관 가기 등록해줘").isScheduleChanged(), "vague date asks first");
+        AssistantReply r = f.say("오후 3시");
+        check(r.isScheduleChanged() && f.rows.get(0).getStartAt().equals(LocalDateTime.of(2026, 12, 21, 15, 0)), "answering a time saves it");
+
+        f.modelReply = add("체육관", "2026-12-22 09:00");
+        f.say("다음 주쯤 체육관 가기 등록해줘");
         f.modelReply = "{\"intent\":\"chat\",\"answer\":\"합성 답변이에요.\"}";
         f.say("어제 뭐 했더라");
         check(f.rows.size() == 1, "a sentence starting with 어 is not a yes");
 
-        f.modelReply = add("서점", "2026-12-16 09:00");
-        f.say("모레 서점 가기 등록해줘");
+        f.modelReply = add("서점", "2026-12-22 09:00");
+        f.say("다음 주쯤 서점 가기 등록해줘");
         check(!f.say("아니").isScheduleChanged() && f.rows.size() == 1, "no keeps it unsaved");
     }
 

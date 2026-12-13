@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
+import jebris.dto.Schedule;
+
 /** JSP 화면 출력용 도우미 (HTML 이스케이프, 날짜 형식, 라벨). */
 public final class H {
 
@@ -44,7 +46,11 @@ public final class H {
         return t == null ? "" : t.format(DATE);
     }
 
+    /** 일정 시각. 시간 미정이면 '시간 미정' */
     public static String time(LocalDateTime t) {
+        if (Schedule.isTimeUnset(t)) {
+            return "시간 미정";
+        }
         return t == null ? "" : t.format(TIME);
     }
 
