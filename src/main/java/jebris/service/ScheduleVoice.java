@@ -135,24 +135,29 @@ final class ScheduleVoice {
 
     /**
      * flash-next가 add_schedule로 해석한 일정을 저장한다.
-     * 날짜·시각이 흐릿하거나 같은 날 같은 일정이 있으면 저장하지 않고 먼저 묻는다.
+     * 시각을 말하지 않았으면 시간 미정으로 저장한다.
+     * 날짜가 흐릿하거나 같은 날 같은 일정이 있으면 저장하지 않고 먼저 묻는다.
      */
     AssistantReply saveFromModel(long memberId, String text, Schedule draft, String modelAnswer, LocalDateTime now) {
         State st = state(memberId);
         synchronized (st) {
             st.pending = null;
             try {
+                if (ScheduleTime.lacksTime(text)) {
+                    // 시각을 말하지 않았으면 임의 시각 대신 시간 미정으로 둔다
+                    draft.setStartAt(Schedule.unsetOn(draft.getStartAt().toLocalDate()));
+                    modelAnswer = null;
+                }
                 List<String> reasons = new ArrayList<>();
                 if (ScheduleTime.isVague(text, now.toLocalDate())) {
                     reasons.add("날짜나 시간이 정확하지 않아서 먼저 확인할게요.");
-                } else if (ScheduleTime.lacksTime(text)) {
-                    reasons.add("시간을 말씀하지 않으셔서 " + spokenTime(draft.getStartAt().toLocalTime()) + "로 잡았어요.");
                 }
                 List<Schedule> sameDay = sameDay(memberId, draft.getStartAt().toLocalDate());
                 List<Schedule> dups = sameDay.stream().filter(s -> sameTitle(s.getTitle(), draft.getTitle())).toList();
                 if (!dups.isEmpty()) {
-                    reasons.add("같은 날 '" + dups.get(0).getTitle() + "' 일정이 이미 "
-                            + spokenTime(dups.get(0).getStartAt().toLocalTime()) + "에 있어요.");
+                    Schedule d = dups.get(0);
+                    reasons.add("같은 날 '" + d.getTitle() + "' 일정이 이미 "
+                            + (d.isTimeUnset() ? "시간 미정으로" : spokenTime(d.getStartAt().toLocalTime()) + "에") + " 있어요.");
                 }
                 if (reasons.isEmpty()) {
                     return insert(memberId, st, draft, modelAnswer, now);
@@ -289,7 +294,7 @@ final class ScheduleVoice {
         LocalDate to = when != null ? when.to() : today.plusDays(60);
         List<Schedule> pool = new ArrayList<>();
         for (Schedule s : dao.findBetween(memberId, from.atStartOfDay(), to.atStartOfDay())) {
-            if ("PLANNED".equals(s.getStatus()) && (at == null || at.matches(s.getStartAt().toLocalTime()))) {
+            if ("PLANNED".equals(s.getStatus()) && (at == null || !s.isTimeUnset() && at.matches(s.getStartAt().toLocalTime()))) {
                 pool.add(s);
             }
         }
@@ -344,10 +349,15 @@ final class ScheduleVoice {
         List<Schedule> conflicts = List.of();
         switch (action) {
             case MOVE -> {
+                if (change.shiftMinutes() != 0 && s.isTimeUnset()) {
+                    return reply("update_schedule", "'" + s.getTitle() + "' 일정은 시간이 아직 미정이에요. "
+                            + "'" + s.getTitle() + "를 8시로 옮겨줘'처럼 몇 시로 할지 말씀해 주세요.");
+                }
                 LocalDateTime start = change.shiftMinutes() != 0 ? s.getStartAt().plusMinutes(change.shiftMinutes())
                         : (change.date() != null ? change.date() : s.getStartAt().toLocalDate()).atTime(
-                                change.time() != null ? change.time().near(s.getStartAt().toLocalTime())
-                                        : s.getStartAt().toLocalTime());
+                                change.time() == null ? s.getStartAt().toLocalTime()
+                                        : s.isTimeUnset() ? change.time().guess()
+                                        : change.time().near(s.getStartAt().toLocalTime()));
                 if (start.equals(s.getStartAt())) {
                     return reply("update_schedule", "'" + s.getTitle() + "' 일정은 이미 " + spoken(start) + "이에요.");
                 }
@@ -395,6 +405,7 @@ final class ScheduleVoice {
         st.undo = new Undo(memberId, null, id, draft.getTitle(), now.plusMinutes(UNDO_MINUTES));
         String base = modelAnswer == null || modelAnswer.isBlank()
                 ? "'" + draft.getTitle() + "' 일정을 " + spoken(draft.getStartAt()) + "에 저장했어요."
+                        + (draft.isTimeUnset() ? " 시간은 미정으로 두었어요. 정해지면 말씀해 주세요." : "")
                 : modelAnswer;
         AssistantReply reply = reply("add_schedule", base + conflictSentence(conflicts));
         reply.setScheduleChanged(true);
@@ -515,6 +526,9 @@ final class ScheduleVoice {
             if (sameTitle(s.getTitle(), target.getTitle()) && s.getStartAt().equals(target.getStartAt())) {
                 continue; // 중복은 따로 알린다
             }
+            if (s.isTimeUnset() || target.isTimeUnset()) {
+                continue; // 시간 미정 일정은 시간이 겹친다고 볼 수 없다
+            }
             long gap = Math.abs(java.time.Duration.between(s.getStartAt(), target.getStartAt()).toMinutes());
             if (gap < ASSUMED_MINUTES) {
                 result.add(s);
@@ -569,16 +583,23 @@ final class ScheduleVoice {
         };
     }
 
+    /** 시간 미정이면 날짜만 말한다 */
     static String spoken(LocalDateTime t) {
-        return t.format(SPOKEN_DATE) + " " + spokenTime(t.toLocalTime());
+        return Schedule.isTimeUnset(t) ? t.format(SPOKEN_DATE) : t.format(SPOKEN_DATE) + " " + spokenTime(t.toLocalTime());
     }
 
     static String spokenTime(LocalTime t) {
+        if (Schedule.TIME_UNSET.equals(t)) {
+            return "시간 미정";
+        }
         int h = t.getHour() % 12 == 0 ? 12 : t.getHour() % 12;
         return (t.getHour() < 12 ? "오전 " : "오후 ") + h + "시" + (t.getMinute() == 0 ? "" : " " + t.getMinute() + "분");
     }
 
     private static String cardTime(LocalTime t) {
+        if (Schedule.TIME_UNSET.equals(t)) {
+            return "시간 미정";
+        }
         int h = t.getHour() % 12 == 0 ? 12 : t.getHour() % 12;
         return (t.getHour() < 12 ? "오전 " : "오후 ") + h + ":" + (t.getMinute() < 10 ? "0" : "") + t.getMinute();
     }

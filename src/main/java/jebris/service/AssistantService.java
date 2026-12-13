@@ -161,7 +161,8 @@ public class AssistantService {
             sb.append("- 등록된 일정 없음\n");
         } else {
             for (Schedule s : schedules) {
-                sb.append("- ").append(s.getStartAt().format(PROMPT_TIME)).append(' ').append(s.getTitle());
+                sb.append("- ").append(s.isTimeUnset() ? s.getStartAt().toLocalDate() + " 시간 미정"
+                        : s.getStartAt().format(PROMPT_TIME)).append(' ').append(s.getTitle());
                 if (s.getMemo() != null && !s.getMemo().isEmpty()) {
                     sb.append(" (메모: ").append(s.getMemo()).append(')');
                 }
@@ -176,7 +177,8 @@ public class AssistantService {
         sb.append("1. answer는 소리 내어 읽힌다. 1~3문장, 150자 이내로 짧게. 이모지, 마크다운, 목록 기호, 괄호 설명을 쓰지 않는다.\n");
         sb.append("2. 일정 추가·등록·잡아줘·기억해줘 요청이면 intent는 add_schedule이고 schedule을 채운다. ");
         sb.append("'내일', '이번 주 금요일', '저녁 7시' 같은 표현은 현재 시각을 기준으로 실제 날짜와 24시간제 시각으로 바꾼다. ");
-        sb.append("시각이 없으면 09:00으로 한다. answer에는 등록한 날짜와 내용을 짧게 확인해 준다.\n");
+        sb.append("사용자가 시각을 말하지 않았으면 시각을 지어내지 말고 start_at을 \"YYYY-MM-DD\" 날짜만 쓴다(시간 미정으로 저장된다). ");
+        sb.append("answer에는 등록한 날짜와 내용을 짧게 확인해 준다.\n");
         sb.append("3. 무엇을 할지(제목)를 알 수 없으면 add_schedule 대신 chat으로 무엇을 등록할지 되묻는다.\n");
         sb.append("4. 일정을 물어보면 intent는 query_schedule이고, 위 일정 목록만 근거로 답한다. 목록에 없으면 없다고 말한다.\n");
         sb.append("5. 그 밖의 대화는 intent를 chat, schedule을 null로 한다. 모르는 사실은 지어내지 않는다.\n");
@@ -227,7 +229,7 @@ public class AssistantService {
         String v = value.trim().replace('T', ' ');
         try {
             if (v.length() == 10) {
-                return LocalDate.parse(v).atTime(9, 0);
+                return Schedule.unsetOn(LocalDate.parse(v)); // 날짜만 있으면 시간 미정
             }
             if (v.length() > 16) {
                 v = v.substring(0, 16);

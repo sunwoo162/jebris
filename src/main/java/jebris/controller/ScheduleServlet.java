@@ -139,7 +139,9 @@ public class ScheduleServlet extends HttpServlet {
         String status = Web.param(req, "status");
         s.setStatus(isStatus(status) ? status : "PLANNED");
         try {
-            s.setStartAt(LocalDateTime.parse(Web.param(req, "startAt")));
+            LocalDateTime start = LocalDateTime.parse(Web.param(req, "startAt"));
+            // '시간 미정'을 고르면 날짜만 쓰고 시각은 미정 표시로 저장한다
+            s.setStartAt("1".equals(Web.param(req, "timeUnset")) ? Schedule.unsetOn(start.toLocalDate()) : start);
         } catch (DateTimeParseException e) {
             s.setStartAt(null);
         }

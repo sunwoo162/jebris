@@ -59,6 +59,10 @@
                     <input type="datetime-local" name="startAt" required
                            value="<%= form == null ? "" : H.input(form.getStartAt()) %>">
                 </label>
+                <label class="check-inline">
+                    <input type="checkbox" name="timeUnset" value="1"<%= form != null && form.isTimeUnset() ? " checked" : "" %>>
+                    <span>시간 미정 <small>날짜만 저장해요</small></span>
+                </label>
                 <label class="field">
                     <span>메모 <small>선택</small></span>
                     <textarea name="memo" rows="3" maxlength="500" placeholder="장소, 준비물 등"><%= form == null ? "" : H.e(form.getMemo()) %></textarea>
